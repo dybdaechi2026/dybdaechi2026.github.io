@@ -672,6 +672,11 @@ function onOpen() {
     .addItem('★ 랜덤 연필·지우개 이름 바꾸기', '연필지우개이름변경')
     .addItem('★ 랜덤박스 1~8등 새 구성 적용', '랜덤박스8등적용')
     .addSeparator()
+    .addItem('💰 포인트 조사 탭 만들기', '포인트조사탭만들기')
+    .addItem('💰 포인트 조사: 학년·담임 순 정렬', '포인트정렬_학년반')
+    .addItem('💰 포인트 조사: 포인트 높은 순', '포인트정렬_높은순')
+    .addItem('💰 포인트 조사: 포인트 낮은 순', '포인트정렬_낮은순')
+    .addSeparator()
     .addItem('지금 탭: 이름순 정렬 (가나다)', '이름순정렬')
     .addItem('지금 탭: 선생님 → 이름순 정렬 (명단·편지)', '담임순정렬')
     .addItem('지금 탭: 포인트 많은 순 정렬', '포인트순정렬')
@@ -1245,3 +1250,98 @@ function 랜덤박스8등적용() {
   Logger.log('랜덤박스 1~8등 적용 완료');
   try { SpreadsheetApp.getUi().alert('완료됨', '랜덤박스 1~8등 새 구성 적용 완료. (이전 내용은 _백업_ 탭)', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
 }
+
+/* ===== 포인트 조사 탭 (다른 곳에 복사해서 쓰는 용, 다른 탭과 연동 없음) ===== */
+var PT_TAB = '포인트 조사';
+
+/** ★ 포인트 조사 탭 만들기: 이미 있으면 적어 둔 학생 데이터는 그대로 두고 모양만 다시 잡음 */
+function 포인트조사탭만들기() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(PT_TAB), keep = [];
+  var FIRST = 6, ROWS = 300, LAST = FIRST + ROWS - 1;
+  if (sh) {
+    if (sh.getLastRow() >= FIRST) keep = sh.getRange(FIRST, 1, sh.getLastRow() - FIRST + 1, 4).getValues()
+      .filter(function(r){ return r.some(function(v){ return v !== '' && v !== null; }); });
+    if (sh.getFilter()) sh.getFilter().remove();
+    sh.getBandings().forEach(function(b){ b.remove(); });
+    sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart().clearDataValidations().clear();
+  } else {
+    sh = ss.insertSheet(PT_TAB);
+  }
+  if (sh.getMaxRows() < LAST) sh.insertRowsAfter(sh.getMaxRows(), LAST - sh.getMaxRows());
+  if (sh.getMaxColumns() < 9) sh.insertColumnsAfter(sh.getMaxColumns(), 9 - sh.getMaxColumns());
+
+  var RED = '#c62828', GREEN = '#2e7d32', CREAM = '#fff8e7', PINK = '#fdecea', MINT = '#e8f5e9', GOLD = '#ffd54f';
+  sh.setHiddenGridlines(true);
+  sh.getRange(1, 1, LAST, 9).setFontFamily('Noto Sans KR').setVerticalAlignment('middle');
+
+  // 1행: 제목
+  sh.getRange('A1:D1').merge().setValue('🎄 2026 DYB Christmas Market 포인트 조사 (부자되기 프로젝트) 🎁')
+    .setFontSize(15).setFontWeight('bold').setFontColor('#ffffff').setBackground(RED).setHorizontalAlignment('center');
+  sh.setRowHeight(1, 46);
+  // 3행: 안내 문구
+  sh.getRange('A3:D3').merge().setValue('⭐ 부자되기 프로젝트의 포인트를 합산하여 기입해주세요. 포인트는 500 단위로 끝나게끔 수정해주시고, 기입 마감일은 12월 8일 화요일 입니다. ⭐')
+    .setWrap(true).setFontSize(11).setFontColor('#5d4037').setBackground(CREAM).setHorizontalAlignment('center')
+    .setBorder(true, true, true, true, false, false, GOLD, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+  sh.setRowHeight(3, 48);
+
+  // 오른쪽 위: 통계 (함수)
+  var R = 'D' + FIRST + ':D' + LAST, C = 'C' + FIRST + ':C' + LAST;
+  sh.getRange('F1:I1').setValues([['👦 학생 수', '🏆 최고 포인트', '🧦 최저 포인트', '🎁 포인트 평균']])
+    .setFontWeight('bold').setFontColor('#ffffff').setBackground(GREEN).setHorizontalAlignment('center');
+  sh.getRange('F2:I2').setFormulas([[
+    '=COUNTA(' + C + ')',
+    '=IF(COUNT(' + R + ')=0,"",MAX(' + R + '))',
+    '=IF(COUNT(' + R + ')=0,"",MIN(' + R + '))',
+    '=IF(COUNT(' + R + ')=0,"",ROUND(AVERAGE(' + R + ')))'
+  ]]).setFontSize(14).setFontWeight('bold').setFontColor(RED).setBackground(MINT).setHorizontalAlignment('center');
+  sh.getRange('F2').setNumberFormat('#,##0"명"');
+  sh.getRange('G2:I2').setNumberFormat('#,##0');
+  sh.getRange('F1:I2').setBorder(true, true, true, true, true, true, GREEN, SpreadsheetApp.BorderStyle.SOLID);
+  sh.setRowHeight(2, 34);
+  sh.getRange('I1').setNote('평균은 일의 자리에서 반올림함');
+
+  // 5행: 표 제목
+  sh.getRange('A5:D5').setValues([['🎅 학년', '🦌 담임선생님', '⛄ 학생이름', '💰 포인트']])
+    .setFontWeight('bold').setFontColor('#ffffff').setBackground(RED).setHorizontalAlignment('center');
+  sh.setRowHeight(5, 32);
+  sh.setFrozenRows(5);
+
+  // 예전 데이터 되돌리기 (입력 규칙을 걸기 전에)
+  if (keep.length) sh.getRange(FIRST, 1, keep.length, 4).setValues(keep);
+
+  // 입력칸
+  var body = sh.getRange(FIRST, 1, ROWS, 4);
+  body.setHorizontalAlignment('center').setFontSize(11);
+  body.applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, false, false)
+    .setFirstRowColor('#ffffff').setSecondRowColor(PINK);
+  body.setBorder(true, true, true, true, true, true, '#e0c8c8', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(FIRST, 1, ROWS, 1).setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(['4학년', '5학년', '6학년'], true).setAllowInvalid(true).build());
+  sh.getRange(FIRST, 4, ROWS, 1).setNumberFormat('#,##0').setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireFormulaSatisfied('=AND(ISNUMBER(D' + FIRST + '),D' + FIRST + '>=0,MOD(D' + FIRST + ',500)=0)')
+    .setAllowInvalid(false).setHelpText('포인트는 500 단위로 입력해 주세요 (예: 12,500)').build());
+
+  // 열 너비
+  [130, 180, 170, 170, 24, 120, 130, 130, 130].forEach(function(w, i){ sh.setColumnWidth(i + 1, w); });
+
+  // 정렬 버튼 (5행 제목 칸의 필터 버튼)
+  sh.getRange(5, 1, ROWS + 1, 4).createFilter();
+  sh.getRange('A5').setNote('제목 칸의 ▼ 버튼 → "A→Z 정렬" / "Z→A 정렬"로 원하는 순서로 정렬할 수 있음');
+
+  ss.setActiveSheet(sh);
+  Logger.log('포인트 조사 탭 완료');
+  try { SpreadsheetApp.getUi().alert('완료됨', '[포인트 조사] 탭을 만들었어요. 제목 칸의 ▼ 버튼으로 정렬할 수 있어요.', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
+}
+
+/** 메뉴용 빠른 정렬 */
+function 포인트정렬_(col, asc) {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PT_TAB); if (!sh) return;
+  var last = sh.getLastRow(); if (last < 6) return;
+  var rg = sh.getRange(6, 1, last - 5, 4);
+  if (col === 'grade') rg.sort([{column: 1, ascending: true}, {column: 2, ascending: true}, {column: 3, ascending: true}]);
+  else rg.sort({column: 4, ascending: asc});
+}
+function 포인트정렬_학년반() { 포인트정렬_('grade'); }
+function 포인트정렬_높은순() { 포인트정렬_('pt', false); }
+function 포인트정렬_낮은순() { 포인트정렬_('pt', true); }
