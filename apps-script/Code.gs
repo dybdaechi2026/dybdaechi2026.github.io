@@ -19,7 +19,7 @@ var COMMENT_POINTS = 500;   // 첫 댓글 포인트
 var SEED_ITEM_COLS = ['ID','카테고리','이름','가격','재고','1인최대','이미지','판매','설명'];
 var SEED = {
   items: [
-    ['ticket_box','참가권','랜덤박스 참가권',1000,100,2,'ticket_box','Y'],
+    ['ticket_box','참가권','랜덤박스 참가권',1000,100,1,'ticket_box','Y'],
     ['ticket_roul','참가권','룰렛 게임 참가권',1000,100,2,'ticket_roul','Y'],
     ['ticket_rps','참가권','선생님과 가위바위보 참가권',500,100,1,'ticket_rps','Y','선생님과 가위바위보를 해서 이기면 특별 간식 제공!'],
     ['cp_word','쿠폰','단어커트 +5',2500,100,1,'cp_word','Y',''],
@@ -33,10 +33,12 @@ var SEED = {
     ['pencil_rand','문구','꼬미의 랜덤 연필',3000,100,'','pencil_rand','Y','꼬미가 고른 크리스마스 연필 or DYB 연필 중 하나를 랜덤으로 받아요!'],
     ['highlighter','문구','형광펜',3000,100,'','highlighter','Y',''],
     ['pouch','문구','수정테이프',4500,100,'','pouch','Y',''],
-    ['pen','문구','볼펜',2500,100,'','pen','Y',''],
+    ['pen','문구','3색 볼펜',3000,100,'','pen','Y',''],
+    ['pen_dyb','문구','DYB 볼펜',3000,100,'','pen_dyb','Y',''],
     ['ring','굿즈','크리스마스 불빛 반지',5000,100,'','ring','Y',''],
     ['squishy','굿즈','크리스마스 스쿼시',4000,100,'','squishy','Y',''],
-    ['eraser_gacha','굿즈','포스의 랜덤 지우개',3000,100,'','eraser_gacha','Y','포스가 고른 치이카와 or 짱구 or DYB 지우개 중 하나를 랜덤으로 받아요!'],
+    ['keyring','굿즈','크리스마스 키링',2000,100,'','keyring','Y',''],
+    ['eraser_gacha','문구','포스의 랜덤 지우개',3000,100,'','eraser_gacha','Y','포스가 고른 치이카와 or 짱구 or DYB 지우개 중 하나를 랜덤으로 받아요!'],
     ['candy','간식','캔디 (담라)',0,100,'','damla','숨김','랜덤박스 7등 경품 (사이트 판매 X)']
   ],
   users: [
@@ -73,8 +75,8 @@ function E_num(v){ var n = Number(v); return isNaN(n) ? 0 : n; }
 function E_str(v){ return v === null || v === undefined ? '' : String(v).trim(); }
 function E_mark(o,k){ (o._dirty = o._dirty || []).indexOf(k) < 0 && o._dirty.push(k); }
 // 참가권 3종만 '1인최대'대로, 나머지 모든 물품은 종류별 1개까지
-// 1인 구매 제한 (시트 '1인최대' 값과 상관없이 고정): 룰렛·랜덤박스 참가권 2개, 나머지 모두(가위바위보·면제권 포함) 1개
-var LIMIT_FIXED = {ticket_box:2, ticket_roul:2};
+// 1인 구매 제한 (시트 '1인최대' 값과 상관없이 고정): 룰렛 참가권 2개, 나머지 모두(랜덤박스·가위바위보·면제권 포함) 1개
+var LIMIT_FIXED = {ticket_box:1, ticket_roul:2};
 function E_limit(i){ return LIMIT_FIXED[E_str(i['ID'])] || 1; }
 function E_hidden(i){ return E_str(i['판매']) === '숨김'; }
 function E_onSale(i){ var s = E_str(i['판매']).toUpperCase(); return s !== 'N' && s !== '숨김' && E_str(i['ID']) !== ''; }
@@ -671,6 +673,7 @@ function onOpen() {
     .addItem('★ 랜덤박스 7등 캔디 추가', '랜덤박스캔디추가')
     .addItem('★ 랜덤 연필·지우개 이름 바꾸기', '연필지우개이름변경')
     .addItem('★ 랜덤박스 1~8등 새 구성 적용', '랜덤박스8등적용')
+    .addItem('★ 볼펜·키링 적용', '볼펜키링적용')
     .addSeparator()
     .addItem('💰 포인트 조사 탭 만들기', '포인트조사탭만들기')
     .addItem('💰 포인트 조사: 학년·담임 순 정렬', '포인트정렬_학년반')
@@ -1009,8 +1012,8 @@ var BUY_SEED = [
   ['랜덤 사탕 or 젤리 (하리보)','사탕/젤리'],['랜덤 사탕 or 젤리 (새콤짱)','사탕/젤리'],
   ['추억의 옛날과자 (짭짤) - 차카니','짭짤과자 A'],['추억의 옛날과자 (짭짤) - 꼬꼬스낵','짭짤과자 B'],
   ['추억의 옛날과자 (달콤) - 초코 팅촉','달콤과자 A'],['추억의 옛날과자 (달콤) - 꾀돌이','달콤과자 B'],
-  ['크리스마스 4색 볼펜','문구'],['크리스마스 연필','랜덤 연필'],['DYB 연필','랜덤 연필'],['형광펜','문구'],['수정테이프','문구'],['볼펜','문구'],
-  ['크리스마스 불빛 반지','굿즈'],['크리스마스 스쿼시','굿즈'],['랜덤 지우개 (치이카와)','랜덤 지우개'],['랜덤 지우개 (짱구)','랜덤 지우개'],['랜덤 지우개 (DYB)','랜덤 지우개'],
+  ['크리스마스 4색 볼펜','문구'],['크리스마스 연필','랜덤 연필'],['DYB 연필','랜덤 연필'],['형광펜','문구'],['수정테이프','문구'],['3색 볼펜','문구'],['DYB 볼펜','문구'],
+  ['크리스마스 불빛 반지','굿즈'],['크리스마스 스쿼시','굿즈'],['크리스마스 키링','굿즈'],['랜덤 지우개 (치이카와)','랜덤 지우개'],['랜덤 지우개 (짱구)','랜덤 지우개'],['랜덤 지우개 (DYB)','랜덤 지우개'],
   // 경품 (사이트 판매 X): [이름, 카테고리, 판매 여부, 개별 가격, 구매량]
   ['배달의 민족 3만원권','경품','N',30000,3],['크리스마스 사탕','경품','N'],['캔디 (담라)','경품','N']
 ];
@@ -1092,7 +1095,7 @@ function 물품구매목록정리_(ss) {
     if (/미정/.test(nm) && byCat[cat]) return byCat[cat];
     var m = {'차카니':'추억의 옛날과자 (짭짤) - 차카니','꼬꼬스낵':'추억의 옛날과자 (짭짤) - 꼬꼬스낵','초코 팅촉':'추억의 옛날과자 (달콤) - 초코 팅촉',
       '꾀돌이':'추억의 옛날과자 (달콤) - 꾀돌이','하리보':'랜덤 사탕 or 젤리 (하리보)','새콤짱':'랜덤 사탕 or 젤리 (새콤짱)',
-      '치이카와 지우개':'랜덤 지우개 (치이카와)','배달의민족 3만원권':'배달의 민족 3만원권','배민 3만원권':'배달의 민족 3만원권','짱구 지우개':'랜덤 지우개 (짱구)','크리스마스 불빛반지':'크리스마스 불빛 반지'};
+      '치이카와 지우개':'랜덤 지우개 (치이카와)','볼펜':'3색 볼펜','배달의민족 3만원권':'배달의 민족 3만원권','배민 3만원권':'배달의 민족 3만원권','짱구 지우개':'랜덤 지우개 (짱구)','크리스마스 불빛반지':'크리스마스 불빛 반지'};
     if (/롤리팝/.test(nm)) return '크리스마스 사탕';
     if (/전체 숙제/.test(nm)) return '전체 숙제 면제권';
     return m[nm] || nm;
@@ -1249,6 +1252,43 @@ function 랜덤박스8등적용() {
   var wc = h.indexOf('가중치') + 1; if (wc > 0) sh.getRange(1, wc).setNote('뽑힐 확률(%)');
   Logger.log('랜덤박스 1~8등 적용 완료');
   try { SpreadsheetApp.getUi().alert('완료됨', '랜덤박스 1~8등 새 구성 적용 완료. (이전 내용은 _백업_ 탭)', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
+}
+
+/** ★ 볼펜·키링 적용: 3색 볼펜(이름 변경)·DYB 볼펜·크리스마스 키링 추가, 랜덤 지우개 → 문구. 여러 번 실행해도 안전 */
+function 볼펜키링적용() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  setup();
+  // 1) 물품 탭
+  var it = ss.getSheetByName(TAB_NAMES.items);
+  var ih = it.getRange(1,1,1,it.getLastColumn()).getValues()[0].map(function(x){ return String(x).trim(); });
+  var col = function(n){ return ih.indexOf(n); };
+  var rows = it.getLastRow() > 1 ? it.getRange(2,1,it.getLastRow()-1,ih.length).getValues() : [];
+  var ids = rows.map(function(r){ return String(r[col('ID')]).trim(); });
+  var setv = function(id, name, v){ var i = ids.indexOf(id), c = col(name); if (i >= 0 && c >= 0 && rows[i][c] !== v) it.getRange(i+2, c+1).clearDataValidations().setValue(v); };
+  setv('pen', '이름', '3색 볼펜'); setv('pen', '가격', 3000);
+  setv('eraser_gacha', '카테고리', '문구');
+  var seed = E_seedItems();
+  ['pen_dyb','keyring'].forEach(function(id){
+    if (ids.indexOf(id) >= 0) return;
+    var sr = seed.filter(function(r){ return r[0] === id; })[0], o = {};
+    HEADERS.items.forEach(function(k,i){ o[k] = sr[i]; });
+    var row = it.getLastRow() + 1;
+    it.getRange(row,1,1,ih.length).clearDataValidations();
+    it.getRange(row,1,1,ih.length).setValues([ih.map(function(k){ return o[k] === undefined ? '' : o[k]; })]);
+  });
+  // 2) 물품 구매 탭: 줄 정리 후 개별 가격·구매량 넣기
+  var buy = ss.getSheetByName(BUY_TAB); if (buy) buy.copyTo(ss).setName(BUY_TAB + '_백업_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'MMdd_HHmm'));
+  물품구매목록정리_(ss); 물품구매시트();
+  buy = ss.getSheetByName(BUY_TAB);
+  var first = 4, last = buy.getLastRow();
+  if (last >= first) {
+    var names = buy.getRange(first,1,last-first+1,1).getValues().map(function(r){ return String(r[0]).trim(); });
+    var SETQ = {'3색 볼펜':[0,220], 'DYB 볼펜':[0,50], '크리스마스 키링':[0,50]};
+    names.forEach(function(nm, i){ if (SETQ[nm]) { buy.getRange(first+i, 4).setValue(SETQ[nm][0]); buy.getRange(first+i, 5).setValue(SETQ[nm][1]); } });
+  }
+  초기재고반영();
+  Logger.log('볼펜·키링 적용 완료');
+  try { SpreadsheetApp.getUi().alert('완료됨', '3색 볼펜 · DYB 볼펜 · 크리스마스 키링 적용 완료.', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
 }
 
 /* ===== 포인트 조사 탭 (다른 곳에 복사해서 쓰는 용, 다른 탭과 연동 없음) ===== */

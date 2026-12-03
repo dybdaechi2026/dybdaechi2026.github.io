@@ -612,7 +612,7 @@ footer{position:relative;z-index:2;margin-top:70px}
         <div class="rule">
           <h3>Notice <small>상품 구매 시 유의사항</small></h3>
           <ol>
-            <li>게임 티켓은 <em>2개까지만</em> 구매 가능!</li>
+            <li>룰렛 참가권은 <em>2개</em>, 랜덤박스 참가권은 <em>1개</em>까지만 구매 가능!</li>
             <li>면제권은 <em>종류별로 1장씩만</em> 구매 가능<span class="note">(선생님 사인 없는 쿠폰은 사용 불가!)</span></li>
             <li>수량이 없는 물품은 구매할 수 없으니, 원하는 물품은 <em>빠르게</em> 구매하기!</li>
             <li>물건을 고르면 장바구니에서 <em>[주문하기]</em>를 누르고, <em>주문번호</em>를 기억하기</li>
@@ -754,7 +754,7 @@ footer{position:relative;z-index:2;margin-top:70px}
 
 <div id="loading"><div class="ld"><img src="img/xmas/chick.webp" alt=""><span id="ldTxt">산타가 확인 중...</span></div></div>
 
-<script src="shared.js?v=36"></script>
+<script src="shared.js?v=37"></script>
 <script>
 /* ===== 설정: 구글 Apps Script 웹 앱 주소를 넣으면 시트와 실시간 연결돼요 ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbw-Gk3JwXC0E9ldyiBrsvX7HsDqRmU7s8WCZiZnNBBBd-a_rMvbjDk_Ze3HpQ5E1y6b/exec';
@@ -775,7 +775,7 @@ function phImg(name,cat){ const key=name+'|'+cat; if(phCache[key]) return phCach
   const nm=String(name||'').replace(/[<&>"]/g,''); const short=nm.length>9?nm.slice(0,9)+'…':nm;
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect x="6" y="6" width="188" height="188" rx="30" fill="${bg}" stroke="${bd}" stroke-width="6" stroke-dasharray="14 10"/><circle cx="100" cy="86" r="52" fill="#fff" stroke="${bd}" stroke-width="4"/><text x="100" y="108" font-size="62" text-anchor="middle">${ic}</text><text x="100" y="172" font-size="22" font-family="sans-serif" font-weight="700" fill="#5a3b2e" text-anchor="middle">${short}</text></svg>`;
   return phCache[key]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg); }
-const IMG_V='?v=35';
+const IMG_V='?v=37';
 const imgSrc = (k,name,cat) => k ? `img/items/${encodeURIComponent(k)}.webp${IMG_V}` : (name ? phImg(name,cat) : 'img/xmas/chick.webp');
 const IMG_FALLBACK = "this.onerror=null;this.src=this.dataset.ph||'img/xmas/chick.webp'";
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
@@ -833,10 +833,10 @@ function loading(on,txt){ $('loading').classList.toggle('on',!!on); if(txt) $('l
 /* ================= state ================= */
 let me={name:'',pw:''}, S=null, cart={};
 const CATMETA={
-  '참가권':{t:'Game Tickets',d:'룰렛·랜덤박스·가위바위보 참가권',ch:'chick',say:'게임 티켓은 2개까지만!'},
+  '참가권':{t:'Game Tickets',d:'룰렛·랜덤박스·가위바위보 참가권',ch:'chick',say:'룰렛 2개 · 랜덤박스 1개까지!'},
   '쿠폰':{t:'Coupons',d:'숙제·시험 면제권 (종류별 1장씩!)',ch:'cat_fish',say:'선생님 허락 받고 사용해줘!'},
   '간식':{t:'Snack',d:'이브·와비·디비가 준비한 랜덤 간식!',ch:'hamster_magni',say:'돋보기를 눌러서 뭐가 들었는지 보세요!'},
-  '굿즈':{t:'Christmas Goods',d:'반짝반짝 크리스마스 굿즈',ch:'cat',say:'뭐가 나올지 두근두근!'},
+  '굿즈':{t:'Christmas Goods',d:'반짝반짝 크리스마스 굿즈',ch:'turtle',say:'뭐가 나올지 두근두근!'},
   '기타':{t:'Special Gifts',d:'특별한 크리스마스 선물',ch:'whale',say:'이건 뭘까? 궁금하지?'},
   '문구':{t:'Stationery',d:'귀여운 크리스마스 문구',ch:'rabbit_flower',say:'크리스마스 문구 GET!'},
 };
@@ -863,7 +863,7 @@ function maxAddable(it){
 function renderShop(){
   const cats=[...CATORDER,...[...new Set(S.items.map(i=>i.cat))].filter(c=>!CATORDER.includes(c))];
   $('shopCats').innerHTML=cats.map(c=>{
-    const ORD={snack_b:1,snack_c:2,snack_a:3}; const list=S.items.filter(i=>i.cat===c).sort((x,y)=>(ORD[x.id]||0)-(ORD[y.id]||0)); if(!list.length) return '';
+    const ORD={snack_b:1,snack_c:2,snack_a:3, pencil_rand:1,eraser_gacha:2,charpen:3,pen:4,pen_dyb:5,highlighter:6,pouch:7, squishy:1,ring:2,keyring:3}; const list=S.items.filter(i=>i.cat===c).sort((x,y)=>(ORD[x.id]||99)-(ORD[y.id]||99)); if(!list.length) return '';
     const m=CATMETA[c]||{t:c,d:'',ch:'turtle_happy',say:'구경해 봐!'};
     return `<div class="cat"><div class="cat-head"><img class="who" src="img/xmas/${m.ch}.webp" alt="">
       <div class="ribbon-title"><h3>${esc(m.t)}</h3><p>${esc(m.d)}</p><div class="bubble"><svg aria-hidden="true"></svg><span>${esc(m.say)}</span></div></div></div>
@@ -889,7 +889,7 @@ function cardHTML(it){
   return `<div class="card ${sold?'is-sold':''} ${prep?'is-prep':''} ${hot?'is-hot':''}">${hot?'<span class="hot"><svg viewBox="0 0 60 72"><path d="M30 2C34 18 50 24 52 44C54 62 42 70 30 70C16 70 6 60 8 44C9 34 16 30 18 20C24 28 24 34 28 36C30 24 26 14 30 2Z" fill="#ff6a2b" stroke="#2b1a14" stroke-width="3.5" stroke-linejoin="round"/><path d="M30 30C33 40 42 44 42 54C42 63 36 66 30 66C23 66 18 61 19 53C20 47 24 46 26 40C28 44 29 46 30 46Z" fill="#ffd23d"/></svg><b>인기!</b></span>':''}${limTxt}
     <div class="pic"><img src="${imgSrc(it.img,it.name,it.cat)}" data-ph="${phImg(it.name,it.cat)}" alt="${esc(it.name)}" onerror="${IMG_FALLBACK}"></div>
     <div class="name">${esc(it.name)}${((S.pools&&S.pools[it.name]&&S.pools[it.name].length)||SAMPLE_POOL[it.name])?`<button class="poolbtn" data-pool="${esc(it.name)}" aria-label="무엇이 들어있는지 보기">🔍</button>`:it.desc?`<button class="info" data-desc="${esc(it.desc)}" data-nm="${esc(it.name)}" aria-label="설명 보기">?</button>`:''}</div>
-    ${prep?'':`<span class="tag">${won(it.price)}원</span>`}
+    ${prep?'':`<span class="tag">${won(it.price)}포인트</span>`}
     <div class="stock">${prep?'<span class="preptxt">곧 판매 시작! ⏳</span>':sold?'<span class="soldtxt">선물이 매진되었어요.</span>':stockTag({left:it.stock,init:it.base||it.stock})}</div>
     ${(sold||prep)?'':`<div class="stepper"><button data-id="${it.id}" data-d="-1" ${q<=0?'disabled':''}>−</button><span class="q">${q}</span><button class="plus" data-id="${it.id}" data-d="1" ${q>=max?'disabled':''}>+</button></div>`}
   </div>`;
@@ -919,11 +919,11 @@ function renderCart(){
   const n=Object.values(cart).reduce((a,b)=>a+b,0); $('cartN').textContent=n;
   const ids=Object.keys(cart);
   $('cartList').innerHTML=ids.length?ids.map(id=>{const it=S.items.find(i=>i.id===id),q=cart[id];
-    return `<li><img src="${imgSrc(it.img,it.name,it.cat)}" alt="" onerror="${IMG_FALLBACK}"><div class="nm">${esc(it.name)}<small>${won(it.price)}원 × ${q} = ${won(it.price*q)}원</small></div>
+    return `<li><img src="${imgSrc(it.img,it.name,it.cat)}" alt="" onerror="${IMG_FALLBACK}"><div class="nm">${esc(it.name)}<small>${won(it.price)}포인트 × ${q} = ${won(it.price*q)}포인트</small></div>
     <div class="stepper"><button data-id="${id}" data-d="-1">−</button><span class="q">${q}</span><button class="plus" data-id="${id}" data-d="1" ${q>=maxAddable(it)?'disabled':''}>+</button></div></li>`}).join('')
     :'<li class="empty">장바구니가 비어 있어요 🛒<br>마켓에서 + 를 눌러 담아 보세요!</li>';
   const t=cartTotal(), after=S.user.points-t;
-  $('cTotal').textContent=won(t)+'원'; $('cPts').textContent=won(S.user.points);
+  $('cTotal').textContent=won(t)+'포인트'; $('cPts').textContent=won(S.user.points);
   $('cAfter').textContent=won(after); $('cAfter').classList.toggle('neg',after<0);
   $('orderBtn').disabled=!ids.length||after<0;
   $('cartMsg').textContent=after<0?'포인트가 부족해요! 장바구니를 줄여 주세요.':'';
@@ -1026,7 +1026,7 @@ function noticeModal(title,html,toShop){
 const boxA=$('boxArea'); let opening=false;
 boxA.onclick=async()=>{
   if(opening) return;
-  if(S.user.tickets.box<1){ $('boxMsg').innerHTML='랜덤박스 참가권이 없어요! <a href="#shop" style="color:var(--green)">마켓에서 참가권 사러 가기 →</a>'; noticeModal('🎟️ 참가권이 없어요!','랜덤박스 참가권을 마켓에서 먼저 사 주세요.<br>(1인 2장까지)',true); boxA.classList.add('shake'); setTimeout(()=>boxA.classList.remove('shake'),900); return; }
+  if(S.user.tickets.box<1){ $('boxMsg').innerHTML='랜덤박스 참가권이 없어요! <a href="#shop" style="color:var(--green)">마켓에서 참가권 사러 가기 →</a>'; noticeModal('🎟️ 참가권이 없어요!','랜덤박스 참가권을 마켓에서 먼저 사 주세요.<br>(1인 1장까지)',true); boxA.classList.add('shake'); setTimeout(()=>boxA.classList.remove('shake'),900); return; }
   opening=true; $('boxMsg').textContent=''; boxA.classList.add('shake');
   const [r]=await Promise.all([api('play',{game:'box'}),sleep(900)]);
   boxA.classList.remove('shake');

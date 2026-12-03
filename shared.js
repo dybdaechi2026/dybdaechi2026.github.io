@@ -19,7 +19,7 @@ var COMMENT_POINTS = 500;   // 첫 댓글 포인트
 var SEED_ITEM_COLS = ['ID','카테고리','이름','가격','재고','1인최대','이미지','판매','설명'];
 var SEED = {
   items: [
-    ['ticket_box','참가권','랜덤박스 참가권',1000,100,2,'ticket_box','Y'],
+    ['ticket_box','참가권','랜덤박스 참가권',1000,100,1,'ticket_box','Y'],
     ['ticket_roul','참가권','룰렛 게임 참가권',1000,100,2,'ticket_roul','Y'],
     ['ticket_rps','참가권','선생님과 가위바위보 참가권',500,100,1,'ticket_rps','Y','선생님과 가위바위보를 해서 이기면 특별 간식 제공!'],
     ['cp_word','쿠폰','단어커트 +5',2500,100,1,'cp_word','Y',''],
@@ -33,10 +33,12 @@ var SEED = {
     ['pencil_rand','문구','꼬미의 랜덤 연필',3000,100,'','pencil_rand','Y','꼬미가 고른 크리스마스 연필 or DYB 연필 중 하나를 랜덤으로 받아요!'],
     ['highlighter','문구','형광펜',3000,100,'','highlighter','Y',''],
     ['pouch','문구','수정테이프',4500,100,'','pouch','Y',''],
-    ['pen','문구','볼펜',2500,100,'','pen','Y',''],
+    ['pen','문구','3색 볼펜',3000,100,'','pen','Y',''],
+    ['pen_dyb','문구','DYB 볼펜',3000,100,'','pen_dyb','Y',''],
     ['ring','굿즈','크리스마스 불빛 반지',5000,100,'','ring','Y',''],
     ['squishy','굿즈','크리스마스 스쿼시',4000,100,'','squishy','Y',''],
-    ['eraser_gacha','굿즈','포스의 랜덤 지우개',3000,100,'','eraser_gacha','Y','포스가 고른 치이카와 or 짱구 or DYB 지우개 중 하나를 랜덤으로 받아요!'],
+    ['keyring','굿즈','크리스마스 키링',2000,100,'','keyring','Y',''],
+    ['eraser_gacha','문구','포스의 랜덤 지우개',3000,100,'','eraser_gacha','Y','포스가 고른 치이카와 or 짱구 or DYB 지우개 중 하나를 랜덤으로 받아요!'],
     ['candy','간식','캔디 (담라)',0,100,'','damla','숨김','랜덤박스 7등 경품 (사이트 판매 X)']
   ],
   users: [
@@ -73,8 +75,8 @@ function E_num(v){ var n = Number(v); return isNaN(n) ? 0 : n; }
 function E_str(v){ return v === null || v === undefined ? '' : String(v).trim(); }
 function E_mark(o,k){ (o._dirty = o._dirty || []).indexOf(k) < 0 && o._dirty.push(k); }
 // 참가권 3종만 '1인최대'대로, 나머지 모든 물품은 종류별 1개까지
-// 1인 구매 제한 (시트 '1인최대' 값과 상관없이 고정): 룰렛·랜덤박스 참가권 2개, 나머지 모두(가위바위보·면제권 포함) 1개
-var LIMIT_FIXED = {ticket_box:2, ticket_roul:2};
+// 1인 구매 제한 (시트 '1인최대' 값과 상관없이 고정): 룰렛 참가권 2개, 나머지 모두(랜덤박스·가위바위보·면제권 포함) 1개
+var LIMIT_FIXED = {ticket_box:1, ticket_roul:2};
 function E_limit(i){ return LIMIT_FIXED[E_str(i['ID'])] || 1; }
 function E_hidden(i){ return E_str(i['판매']) === '숨김'; }
 function E_onSale(i){ var s = E_str(i['판매']).toUpperCase(); return s !== 'N' && s !== '숨김' && E_str(i['ID']) !== ''; }
