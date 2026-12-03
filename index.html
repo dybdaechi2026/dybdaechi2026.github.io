@@ -863,7 +863,7 @@ function maxAddable(it){
 function renderShop(){
   const cats=[...CATORDER,...[...new Set(S.items.map(i=>i.cat))].filter(c=>!CATORDER.includes(c))];
   $('shopCats').innerHTML=cats.map(c=>{
-    const ORD={snack_b:1,snack_c:2,snack_a:3, pencil_rand:1,eraser_gacha:2,charpen:3,pen:4,pen_dyb:5,highlighter:6,pouch:7, squishy:1,ring:2,keyring:3,xmas_candy:4}; const list=S.items.filter(i=>i.cat===c).sort((x,y)=>(ORD[x.id]||99)-(ORD[y.id]||99)); if(!list.length) return '';
+    const ORD={snack_b:1,snack_c:2,snack_a:3, pencil_rand:1,eraser_gacha:2,charpen:3,pen:4,pen_dyb:5,highlighter:6,pouch:7, ring:1,keyring:2,xmas_candy:3,squishy:4}; const list=S.items.filter(i=>i.cat===c).sort((x,y)=>(ORD[x.id]||99)-(ORD[y.id]||99)); if(!list.length) return '';
     const m=CATMETA[c]||{t:c,d:'',ch:'turtle_happy',say:'구경해 봐!'};
     return `<div class="cat"><div class="cat-head"><img class="who" src="img/xmas/${m.ch}.webp" alt="">
       <div class="ribbon-title"><h3>${esc(m.t)}</h3><p>${esc(m.d)}</p><div class="bubble"><svg aria-hidden="true"></svg><span>${esc(m.say)}</span></div></div></div>
