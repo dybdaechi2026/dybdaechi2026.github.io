@@ -785,7 +785,7 @@ function 명단탭바꾸기() {
   setupRosters_();
   명단반영();
   Logger.log('명단 탭 변경 완료');
-  try { SpreadsheetApp.getUi().alert('완료됨', '[4-5학년 명단] [6학년 명단]으로 바꿨어요. 예전 4·5학년 탭은 _백업_ 이름으로 숨겨 뒀어요.', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('[4-5학년 명단] [6학년 명단]으로 바꿨어요. 예전 4·5학년 탭은 _백업_ 이름으로 숨겨 뒀어요.', '완료됨', 8); } catch (x) {}
 }
 
 /* ===== 시트 꾸미기: 데이터는 그대로 두고 모양·입력 규칙만 정리해요. 여러 번 실행해도 괜찮아요. ===== */
@@ -1219,7 +1219,7 @@ function 물품구매목록정리() {
   if (sh) sh.copyTo(ss).setName(BUY_TAB + '_백업_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'MMdd_HHmm'));
   setup(); 물품구매목록정리_(ss); 물품구매시트(); 초기재고반영();
   Logger.log('물품 구매 목록 정리 완료');
-  try { SpreadsheetApp.getUi().alert('완료됨', '[물품 구매] 탭 목록 정리 완료. (이전 내용은 백업 탭에 있음)', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('[물품 구매] 탭 목록 정리 완료. (이전 내용은 백업 탭에 있음)', '완료됨', 8); } catch (x) {}
 }
 
 /** ★ 룰렛·랜덤박스 새 구성 적용: 룰렛 10칸(확률) · 랜덤박스 1~6등 · 한과목 숙제 면제권 사이트 숨김 · 물품 구매 경품 줄 추가 */
@@ -1259,7 +1259,7 @@ function 룰렛박스새구성적용() {
     var ic = h.indexOf('이미지') + 1; if (ic > 0 && tn === TAB_NAMES.roul) sh.getRange(1, ic).setNote('비워 두면 그림 없이 글자만, 작은 칸');
   });
   Logger.log('룰렛·랜덤박스 새 구성 적용 완료');
-  try { SpreadsheetApp.getUi().alert('완료됨', '룰렛·랜덤박스 새 구성 적용 완료. (이전 내용은 _백업_ 탭에 있음)\n확률은 [룰렛] 탭 확률, [랜덤박스] 탭 가중치 칸에서 바꿀 수 있음.', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('룰렛·랜덤박스 새 구성 적용 완료. (이전 내용은 _백업_ 탭에 있음)\n확률은 [룰렛] 탭 확률, [랜덤박스] 탭 가중치 칸에서 바꿀 수 있음.', '완료됨', 8); } catch (x) {}
 }
 
 /** ★ 랜덤박스 7등 캔디 추가: 1~7등 확률 갱신 · [물품] 탭 캔디 (담라) 숨김 줄 · [물품 구매] 캔디 줄. 여러 번 실행해도 안전 */
@@ -1297,7 +1297,7 @@ function 랜덤박스캔디추가() {
   var buy = ss.getSheetByName(BUY_TAB); if (buy) buy.copyTo(ss).setName(BUY_TAB + '_백업_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'MMdd_HHmm'));
   물품구매목록정리_(ss); 물품구매시트(); 초기재고반영();
   Logger.log('랜덤박스 캔디 추가 완료');
-  try { SpreadsheetApp.getUi().alert('완료됨', '랜덤박스 7등 캔디 추가 및 확률 갱신 완료. 시간 될 때 [시트 꾸미기] 한 번 실행 권장.', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('랜덤박스 7등 캔디 추가 및 확률 갱신 완료. 시간 될 때 [시트 꾸미기] 한 번 실행 권장.', '완료됨', 8); } catch (x) {}
 }
 
 /** ★ 랜덤 연필·지우개 이름 바꾸기: 꼬미의 랜덤 연필 · 포스의 랜덤 지우개 (물품·룰렛 탭). 여러 번 실행해도 안전 */
@@ -1323,7 +1323,7 @@ function 연필지우개이름변경() {
   });
   물품구매시트(); 초기재고반영();
   Logger.log('이름 변경 완료');
-  try { SpreadsheetApp.getUi().alert('완료됨', '꼬미의 랜덤 연필 · 포스의 랜덤 지우개로 이름 변경 완료.', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('꼬미의 랜덤 연필 · 포스의 랜덤 지우개로 이름 변경 완료.', '완료됨', 8); } catch (x) {}
 }
 
 /** ★ 랜덤박스 1~8등 새 구성 적용 (이전 내용은 _백업_ 탭). 여러 번 실행해도 같은 결과 */
@@ -1340,7 +1340,7 @@ function 랜덤박스8등적용() {
   sh.getRange(2,1,rr.length,h.length).setValues(rr);
   var wc = h.indexOf('가중치') + 1; if (wc > 0) sh.getRange(1, wc).setNote('뽑힐 확률(%)');
   Logger.log('랜덤박스 1~8등 적용 완료');
-  try { SpreadsheetApp.getUi().alert('완료됨', '랜덤박스 1~8등 새 구성 적용 완료. (이전 내용은 _백업_ 탭)', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('랜덤박스 1~8등 새 구성 적용 완료. (이전 내용은 _백업_ 탭)', '완료됨', 8); } catch (x) {}
 }
 
 /** ★ 볼펜·키링 적용: 3색 볼펜(이름 변경)·DYB 볼펜·크리스마스 키링 추가, 랜덤 지우개 → 문구. 여러 번 실행해도 안전 */
@@ -1377,7 +1377,7 @@ function 볼펜키링적용() {
   }
   초기재고반영();
   Logger.log('볼펜·키링·사탕 적용 완료');
-  try { SpreadsheetApp.getUi().alert('완료됨', '3색 볼펜 · DYB 볼펜 · 크리스마스 키링 · 크리스마스 사탕 적용 완료.', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('3색 볼펜 · DYB 볼펜 · 크리스마스 키링 · 크리스마스 사탕 적용 완료.', '완료됨', 8); } catch (x) {}
 }
 
 /* ===== 포인트 조사 탭 (다른 곳에 복사해서 쓰는 용, 다른 탭과 연동 없음) ===== */
@@ -1460,7 +1460,7 @@ function 포인트조사탭만들기() {
 
   ss.setActiveSheet(sh);
   Logger.log('포인트 조사 탭 완료');
-  try { SpreadsheetApp.getUi().alert('완료됨', '[포인트 조사] 탭을 만들었어요. 제목 칸의 ▼ 버튼으로 정렬할 수 있어요.', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('[포인트 조사] 탭을 만들었어요. 제목 칸의 ▼ 버튼으로 정렬할 수 있어요.', '완료됨', 8); } catch (x) {}
 }
 
 /** 메뉴용 빠른 정렬 */
