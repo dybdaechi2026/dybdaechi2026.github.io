@@ -532,12 +532,68 @@ function 초기재고반영() {
 }
 
 /* ===== 학년 명단 (다른 선생님들이 입력) → 학생 탭 자동 반영 ===== */
-var ROSTERS = [{tab:'4학년 명단', grade:'4학년', color:'#ff8a65'}, {tab:'5학년 명단', grade:'5학년', color:'#4fc3f7'}, {tab:'6학년 명단', grade:'6학년', color:'#ba68c8'}];
-var R_HDR = ['담임선생님','이름','포인트','초대장 번호','남은 포인트','상태','반영포인트'];
-var R_IN = 3;   // A~C: 선생님이 입력하는 칸
+var ROSTERS = [{tab:'4-5학년 명단', grades:['4학년','5학년'], color:'#ff8a65'}, {tab:'6학년 명단', grades:['6학년'], color:'#ba68c8'}];
+var OLD_ROSTERS = [{tab:'4학년 명단', grade:'4학년'}, {tab:'5학년 명단', grade:'5학년'}, {tab:'6학년 명단', grade:'6학년'}];
+var R_HDR = ['학년','담임선생님','이름','포인트','초대장 번호','남은 포인트','상태','반영포인트'];
+var R_IN = 4;   // A~D: 선생님이 입력하는 칸
+var R_ALL_GRADES = ['4학년','5학년','6학년'];
+
+function hdrOf_(sh) { return sh.getLastColumn() ? sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0].map(function(x){ return String(x).trim(); }) : []; }
+
+/** 예전 명단 탭(4학년/5학년/6학년, 학년 칸 없음)을 새 구조로 옮겨요. 이미 옮겼으면 아무것도 안 해요. */
+function 명단탭변경_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), stamp = Utilities.formatDate(new Date(), 'Asia/Seoul', 'MMdd_HHmm'), changed = false;
+  // 1) 4학년 + 5학년 → 4-5학년 명단
+  var t45 = ss.getSheetByName('4-5학년 명단');
+  var olds = ['4학년 명단','5학년 명단'].map(function(n){ return ss.getSheetByName(n); }).filter(Boolean);
+  if (olds.length) {
+    var rows = [];
+    olds.forEach(function(sh){
+      var grade = sh.getName().replace(' 명단','');
+      if (sh.getLastRow() >= 2) sh.getRange(2,1,sh.getLastRow()-1,7).getValues().forEach(function(r){
+        if (r.some(function(v){ return v !== '' && v !== null; })) rows.push([r[1] !== '' ? grade : ''].concat(r));
+      });
+    });
+    if (!t45) t45 = ss.insertSheet('4-5학년 명단');
+    if (t45.getFilter()) t45.getFilter().remove();
+    t45.getRange(1,1,t45.getMaxRows(),t45.getMaxColumns()).clearDataValidations();
+    var keep = t45.getLastRow() >= 2 ? t45.getRange(2,1,t45.getLastRow()-1,R_HDR.length).getValues().filter(function(r){ return r.some(function(v){ return v !== '' && v !== null; }); }) : [];
+    var have = {}; keep.forEach(function(r){ have[E_pw(r[4]) || (E_str(r[1]) + '|' + E_str(r[2]))] = true; });
+    var all = keep.concat(rows.filter(function(r){ var k = E_pw(r[4]) || (E_str(r[1]) + '|' + E_str(r[2])); if (have[k]) return false; have[k] = true; return true; }));
+    if (t45.getLastRow() >= 2) t45.getRange(2,1,t45.getLastRow()-1,R_HDR.length).clearContent();
+    t45.getRange(1,1,1,R_HDR.length).setValues([R_HDR]);
+    if (all.length) {
+      if (t45.getMaxRows() < all.length + 1) t45.insertRowsAfter(t45.getMaxRows(), all.length + 1 - t45.getMaxRows());
+      t45.getRange(2,1,all.length,R_HDR.length).setValues(all);
+    }
+    olds.forEach(function(sh){
+      if (sh.getFilter()) sh.getFilter().remove();
+      sh.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(function(p){ p.remove(); });
+      sh.setName(sh.getName() + '_백업_' + stamp); sh.hideSheet();
+    });
+    changed = true;
+  }
+  // 2) 6학년 명단: 맨 앞에 학년 칸 넣기
+  var t6 = ss.getSheetByName('6학년 명단');
+  if (t6 && t6.getLastColumn() && hdrOf_(t6)[0] !== '학년') {
+    if (t6.getFilter()) t6.getFilter().remove();
+    t6.insertColumnBefore(1);
+    t6.getRange(1,1,t6.getMaxRows(),1).clearDataValidations().clearFormat();
+    t6.getRange(1,1).setValue('학년');
+    if (t6.getLastRow() >= 2) {
+      var nm = t6.getRange(2,3,t6.getLastRow()-1,1).getValues();
+      t6.getRange(2,1,nm.length,1).setValues(nm.map(function(r){ return [String(r[0]).trim() ? '6학년' : '']; }));
+    }
+    changed = true;
+  }
+  // 3) 필요 없는 사본 탭 정리
+  var cp = ss.getSheetByName('포인트 조사의 사본'); if (cp) { ss.deleteSheet(cp); changed = true; }
+  return changed;
+}
 
 function setupRosters_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  명단탭변경_();
   ROSTERS.forEach(function(R){
     var sh = ss.getSheetByName(R.tab);
     if (!sh) sh = ss.insertSheet(R.tab);
@@ -547,29 +603,44 @@ function setupRosters_() {
 }
 
 function styleRoster_(sh, R) {
-  var rows = Math.max(sh.getMaxRows() - 1, 1);
-  if (sh.getMaxRows() < 101) sh.insertRowsAfter(sh.getMaxRows(), 101 - sh.getMaxRows());
-  rows = sh.getMaxRows() - 1;
+  if (sh.getMaxRows() < 201) sh.insertRowsAfter(sh.getMaxRows(), 201 - sh.getMaxRows());
+  if (sh.getMaxColumns() < 13) sh.insertColumnsAfter(sh.getMaxColumns(), 13 - sh.getMaxColumns());
+  var rows = sh.getMaxRows() - 1, N = R_HDR.length;
+  if (sh.getFilter()) sh.getFilter().remove();
+  sh.getRange(1,1,1,N).setValues([R_HDR]);
   sh.setTabColor(R.color); sh.setFrozenRows(1);
   sh.getRange(1,1,1,R_IN).setBackground(R.color).setFontColor('#ffffff');
-  sh.getRange(1,R_IN+1,1,R_HDR.length-R_IN).setBackground('#9e9e9e').setFontColor('#ffffff');
-  sh.getRange(1,1,1,R_HDR.length).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sh.getRange(1,R_IN+1,1,N-R_IN).setBackground('#9e9e9e').setFontColor('#ffffff');
+  sh.getRange(1,1,1,N).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle');
   sh.setRowHeight(1, 34);
-  [130,120,100,120,110,170,90].forEach(function(w,i){ sh.setColumnWidth(i+1, w); });
-  sh.getRange(2,1,rows,R_HDR.length).setHorizontalAlignment('center').setVerticalAlignment('middle');
-  sh.getRange(2,R_IN+1,rows,R_HDR.length-R_IN).setBackground('#f3f3f3').setFontColor('#555555');
-  sh.getRange(2,3,rows,1).setNumberFormat('#,##0').setDataValidation(
+  [80,130,120,100,120,110,170,90,24].forEach(function(w,i){ sh.setColumnWidth(i+1, w); });
+  sh.getRange(2,1,rows,N).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sh.getRange(2,1,rows,R_IN).setBackground(null).setFontColor('#000000');
+  sh.getRange(2,R_IN+1,rows,N-R_IN).setBackground('#f3f3f3').setFontColor('#555555');
+  sh.getRange(2,1,rows,1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(R.grades, true).setAllowInvalid(true).build());
+  sh.getRange(2,4,rows,1).setNumberFormat('#,##0').setDataValidation(
     SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText('포인트는 숫자만 넣어 주세요').build());
-  sh.getRange(2,4,rows,1).setNumberFormat('@').setFontWeight('bold').setFontColor('#b50005');
-  sh.getRange(2,5,rows,1).setNumberFormat('#,##0');
-  var notes = ['담임선생님 이름','학생 이름 (같은 반에 같은 이름이 있으면 김민준A 처럼 구분해 주세요)',
+  sh.getRange(2,5,rows,1).setNumberFormat('@').setFontWeight('bold').setFontColor('#b50005');
+  sh.getRange(2,6,rows,1).setNumberFormat('#,##0');
+  var notes = [R.grades.length > 1 ? '학년 골라 주세요 (' + R.grades.join(' / ') + ')' : R.grades[0] + ' (비워 두면 자동)', '담임선생님 이름','학생 이름 (같은 반에 같은 이름이 있으면 김민준A 처럼 구분해 주세요)',
     '줄 포인트. 나중에 숫자를 올리면 그만큼 추가로 지급돼요 (내리면 그만큼 빠져요)',
     '자동으로 만들어져요 (DYB+숫자 5자리). 학생에게 알려 주세요!','학생이 지금 가지고 있는 포인트 (자동)','자동','자동 (건드리지 마세요)'];
   notes.forEach(function(n,i){ sh.getRange(1,i+1).setNote(n); });
-  sh.hideColumns(7);
-  if (!sh.getFilter()) sh.getRange(1,1,sh.getMaxRows(),R_HDR.length-1).createFilter();
+  sh.showColumns(1, N); sh.hideColumns(N);
+  // 오른쪽 위 통계 (J1:M2)
+  var P = 'D2:D' + sh.getMaxRows(), C = 'C2:C' + sh.getMaxRows();
+  sh.getRange('J1:M1').setValues([['👦 학생 수','🏆 최고 포인트','🧦 최저 포인트','🎁 포인트 평균']])
+    .setFontWeight('bold').setFontColor('#ffffff').setBackground('#2e7d32').setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sh.getRange('J2:M2').setFormulas([['=COUNTA(' + C + ')','=IF(COUNT(' + P + ')=0,"",MAX(' + P + '))','=IF(COUNT(' + P + ')=0,"",MIN(' + P + '))','=IF(COUNT(' + P + ')=0,"",ROUND(AVERAGE(' + P + ')))']])
+    .setFontSize(13).setFontWeight('bold').setFontColor('#c62828').setBackground('#e8f5e9').setHorizontalAlignment('center');
+  sh.getRange('J2').setNumberFormat('#,##0"명"'); sh.getRange('K2:M2').setNumberFormat('#,##0');
+  sh.getRange('J1:M2').setBorder(true,true,true,true,true,true,'#2e7d32',SpreadsheetApp.BorderStyle.SOLID);
+  [110,120,120,120].forEach(function(w,i){ sh.setColumnWidth(10+i, w); });
+  sh.getRange('M1').setNote('포인트 칸(D) 기준. 평균은 일의 자리에서 반올림');
+  // 정렬 버튼: 숨은 반영포인트 칸까지 한 줄로 같이 움직이게 A~H 전체에 필터
+  sh.getRange(1,1,sh.getMaxRows(),N).createFilter();
   sh.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(function(p){ if (p.getDescription()==='자동 칸') p.remove(); });
-  sh.getRange(1,R_IN+1,sh.getMaxRows(),R_HDR.length-R_IN).protect().setDescription('자동 칸').setWarningOnly(true);
+  sh.getRange(1,R_IN+1,sh.getMaxRows(),N-R_IN).protect().setDescription('자동 칸').setWarningOnly(true);
   sh.getRange(1,1,1,R_IN).protect().setDescription('자동 칸').setWarningOnly(true);
 }
 
@@ -592,20 +663,27 @@ function 명단반영() {
     var used = {}, byCode = {};
     uv.forEach(function(r,i){ var c = E_pw(r[ci('비밀번호')]); if (c) { used[c] = true; byCode[c] = i; } });
     var added = [], usersChanged = false, seen = {};
-    var gradeSet = {}; ROSTERS.forEach(function(R){ gradeSet[R.grade] = true; });
+    명단탭변경_();
+    var gradeSet = {}; R_ALL_GRADES.forEach(function(g){ gradeSet[g] = true; });
 
     ROSTERS.forEach(function(R){
       var sh = ss.getSheetByName(R.tab); if (!sh || sh.getLastRow() < 2) return;
+      if (hdrOf_(sh).slice(0, R_HDR.length).join('|') !== R_HDR.join('|')) return;   // 구조가 다르면 건드리지 않음
       var n = sh.getLastRow() - 1, vals = sh.getRange(2,1,n,R_HDR.length).getValues(), out = [];
       vals.forEach(function(r){
-        var teacher = E_str(r[0]), name = E_str(r[1]), ptsRaw = r[2], code = E_pw(r[3]), applied = r[6];
+        var grade = E_str(r[0]), teacher = E_str(r[1]), name = E_str(r[2]), ptsRaw = r[3], code = E_pw(r[4]), applied = r[7];
+        if (!grade && R.grades.length === 1) grade = R.grades[0];
         if (!name) { out.push(['', '', (teacher || ptsRaw !== '') ? '⏳ 이름을 넣어 주세요' : '', '']); return; }
-        if (ptsRaw !== '' && isNaN(Number(ptsRaw))) { out.push([code, r[4], '⚠️ 포인트는 숫자만!', applied]); return; }
+        if (R.grades.indexOf(grade) < 0) {
+          if (code && byCode[code] !== undefined) seen[code] = true;   // 이미 등록된 학생은 그대로 둠
+          out.push([code, r[5], '⏳ 학년을 골라 주세요', applied]); return;
+        }
+        if (ptsRaw !== '' && isNaN(Number(ptsRaw))) { if (code) seen[code] = true; out.push([code, r[5], '⚠️ 포인트는 숫자만!', applied]); return; }
         var pts = E_num(ptsRaw), row;
         if (code && byCode[code] !== undefined) {
           row = uv[byCode[code]];
           if (E_str(row[ci('이름')]) !== name) { row[ci('이름')] = name; usersChanged = true; }
-          if (E_str(row[ci('학년')]) !== R.grade) { row[ci('학년')] = R.grade; usersChanged = true; }
+          if (E_str(row[ci('학년')]) !== grade) { row[ci('학년')] = grade; usersChanged = true; }
           if (E_str(row[ci('담임')]) !== teacher) { row[ci('담임')] = teacher; usersChanged = true; }
           var delta = pts - E_num(applied);
           if (applied !== '' && delta !== 0) { row[ci('포인트')] = E_num(row[ci('포인트')]) + delta; usersChanged = true; }
@@ -615,7 +693,7 @@ function 명단반영() {
         } else {
           if (!code) code = newCode_(used); else used[code] = true;
           row = uh.map(function(){ return ''; });
-          row[ci('이름')] = name; row[ci('비밀번호')] = code; row[ci('포인트')] = pts; row[ci('학년')] = R.grade; row[ci('담임')] = teacher;
+          row[ci('이름')] = name; row[ci('비밀번호')] = code; row[ci('포인트')] = pts; row[ci('학년')] = grade; row[ci('담임')] = teacher;
           uv.push(row); byCode[code] = uv.length - 1; added.push(row); usersChanged = true;
           seen[code] = true;
           out.push([code, pts, '✅ 등록됨', pts]);
@@ -675,6 +753,7 @@ function onOpen() {
     .addItem('★ 랜덤 연필·지우개 이름 바꾸기', '연필지우개이름변경')
     .addItem('★ 랜덤박스 1~8등 새 구성 적용', '랜덤박스8등적용')
     .addItem('★ 볼펜·키링·사탕 적용', '볼펜키링적용')
+    .addItem('★ 명단 탭 4-5학년 / 6학년으로 바꾸기', '명단탭바꾸기')
     .addSeparator()
     .addItem('💰 포인트 조사 탭 만들기', '포인트조사탭만들기')
     .addItem('💰 포인트 조사: 학년·담임 순 정렬', '포인트정렬_학년반')
@@ -694,11 +773,20 @@ function sortActive_(spec) {
   if (sh.getLastRow() < 3) return;
   var cols = spec.map(function(s){ var c = h.indexOf(s[0]) + 1; return c ? {column:c, ascending:s[1]} : null; }).filter(Boolean);
   if (!cols.length) { SpreadsheetApp.getUi().alert('"' + name + '" 탭에는 정렬할 칸이 없어요.'); return; }
-  sh.getRange(2,1,sh.getLastRow()-1,sh.getLastColumn()).sort(cols);
+  var w = h.indexOf(''); if (w < 0) w = h.length;   // 오른쪽 통계 상자는 빼고 표만
+  sh.getRange(2,1,sh.getLastRow()-1,w).sort(cols);
 }
 function 이름순정렬() { sortActive_([['이름',true]]); }
 function 담임순정렬() { sortActive_([['담임선생님',true],['선생님',true],['담임',true],['이름',true],['학생 이름',true]]); }
 function 포인트순정렬() { sortActive_([['남은 포인트',false],['포인트',false]]); }
+
+/** ★ 명단 탭 4-5학년 / 6학년으로 바꾸기 (+ 통계 상자·정렬 버튼). 여러 번 실행해도 안전 */
+function 명단탭바꾸기() {
+  setupRosters_();
+  명단반영();
+  Logger.log('명단 탭 변경 완료');
+  try { SpreadsheetApp.getUi().alert('완료됨', '[4-5학년 명단] [6학년 명단]으로 바꿨어요. 예전 4·5학년 탭은 _백업_ 이름으로 숨겨 뒀어요.', SpreadsheetApp.getUi().ButtonSet.OK); } catch (x) {}
+}
 
 /* ===== 시트 꾸미기: 데이터는 그대로 두고 모양·입력 규칙만 정리해요. 여러 번 실행해도 괜찮아요. ===== */
 function 꾸미기() {
@@ -825,7 +913,7 @@ function 꾸미기() {
     ['🎄 DYB 크리스마스 마켓 관리 시트'],[''],
     ['📦 물품','초기재고·당일판매수량·가격·1인최대·판매(Y/N)는 직접 입력해요. 현재고·당일재고(회색 제목)는 자동으로 계산돼요. 사이트에는 당일재고로 남은 정도가 문구로 보여요.'],
     ['','예) 초기재고 30, 당일판매수량 10 → 오늘은 10개까지만 팔려요. 당일판매수량을 비우면 남은 수량을 모두 팔아요. 날짜가 바뀌면 당일재고가 자동으로 다시 채워져요.'],
-    ['📝 학년 명단','4·5·6학년 명단 탭에 담임선생님·이름·포인트만 넣으면 학생 탭에 자동으로 들어가고 초대장 번호(DYB+숫자 5자리)가 만들어져요. 이름을 지우거나 줄을 삭제하면 번호와 학생 정보도 함께 지워져요.'],
+    ['📝 학년 명단','[4-5학년 명단] [6학년 명단] 탭에 학년·담임선생님·이름·포인트만 넣으면 학생 탭에 자동으로 들어가고 초대장 번호(DYB+숫자 5자리)가 만들어져요. 이름을 지우거나 줄을 삭제하면 번호와 학생 정보도 함께 지워져요.'],
     ['','포인트 숫자를 나중에 올리면 그만큼 추가 지급돼요. 정렬은 제목줄의 ▼(필터) 또는 위쪽 [🎄 마켓 관리] 메뉴에서!'],
     ['🧒 학생','명단에서 자동으로 채워져요. 샘플 학생(비밀번호 1234)은 연습용이니 행사 전에 지워도 돼요.'],
     ['🧾 주문','사이트에서 주문하면 자동으로 쌓여요. 학생이 보여주는 주문번호로 찾고(Ctrl+F), 물건을 준 뒤 맨 앞 [지급완료] 칸을 체크하면 그 줄이 회색이 돼요.'],
