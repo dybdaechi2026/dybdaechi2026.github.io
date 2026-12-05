@@ -509,6 +509,8 @@ function 초기재고반영() {
   var sum = {}, pools = {};
   buy.getRange(4,1,buy.getLastRow()-3,bh.length).getValues().forEach(function(r){
     var nm = String(r[b('물품')]).trim(), cat = String(r[b('카테고리')]).trim(), q = r[b('구매량')];
+    var sq = b('판매 수량') >= 0 ? r[b('판매 수량')] : '';
+    if (sq !== '' && sq !== null && !isNaN(Number(sq))) q = sq;   // 판매 수량을 따로 적었으면 그걸로
     if (!nm) return;
     // 판매 여부 N이어도 [물품] 탭에 같은 이름(숨김 등)이 있으면 재고는 맞춰 둠
     var target = BUY_POOL[cat] || nm;
@@ -528,7 +530,7 @@ function 초기재고반영() {
       if (String(r[dc]) !== desc) it.getRange(i+2, dc+1).setValue(desc);
     }
   });
-  it.getRange(1, ic+1).setNote('자동: [물품 구매] 탭 구매량에서 가져옴 (랜덤 묶음은 합계). 추가 주문 시 물품 구매 탭 구매량만 늘리면 자동 반영됨');
+  it.getRange(1, ic+1).setNote('자동: [물품 구매] 탭 판매 수량(비어 있으면 구매량)에서 가져옴 (랜덤 묶음은 합계)');
   재고반영();
 }
 
@@ -943,16 +945,16 @@ function 꾸미기() {
 
 /* ===== [물품 구매] 탭: 선생님이 산 물건과 예산 관리 (사이트와는 연결되지 않아요) ===== */
 var BUY_TAB = '물품 구매';
-var BUY_H = ['물품','카테고리','묶음 수량 및 가격','개별 가격','구매량','총액','초기 재고','현 재고','구매 링크','판매 여부'];
+var BUY_H = ['물품','카테고리','묶음 수량 및 가격','개별 가격','구매량','총액','판매 수량','현 재고','구매 링크','판매 여부','판매됨','추가 구매','구매 완료'];
 function 물품구매시트() {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(BUY_TAB);
   var ROWS = 120, first = 4, last = first + ROWS - 1, carry = [], prevBudget = null;
   if (sh && sh.getLastRow() > 0) {
     // 이전에 적어 둔 총 예산 찾기
-    [['J3','K3','전체 예산'],['J3','J4','총 예산'],['N4','N5','총 예산']].forEach(function(p){
+    [['J3','K3','전체 예산'],['J3','J4','총 예산'],['N4','N5','총 예산'],['O4','O5','총 예산']].forEach(function(p){
       try { if (prevBudget === null && String(sh.getRange(p[0]).getValue()).trim() === p[2]) prevBudget = Number(sh.getRange(p[1]).getValue()) || 0; } catch (x) {}
     });
-    var lc = Math.max(sh.getLastColumn(), 10);
+    var lc = Math.max(sh.getLastColumn(), 13);
     var hdr = sh.getRange(3,1,1,lc).getValues()[0].map(function(x){ return String(x).trim(); });
     if (hdr.slice(0, BUY_H.length).join('|') !== BUY_H.join('|')) {
       // 예전 모양: 백업해 두고, 적어 둔 물건은 새 칸으로 옮김
@@ -961,7 +963,7 @@ function 물품구매시트() {
         var v = sh.getRange(first,1,sh.getLastRow()-first+1,lc).getValues(), h = function(n){ return hdr.indexOf(n); };
         v.forEach(function(r){
           var nm = String(r[Math.max(h('물품명'), h('물품'))] || '').trim(); if (!nm) return;
-          var c0 = String(r[h('카테고리')] || '').trim(), cat = ['간식','문구','면제권'].indexOf(c0) >= 0 ? c0 : (c0 ? '기타' : '');
+          var c0 = String(r[h('카테고리')] || '').trim(), cat = (BUY_CATS.indexOf(c0) >= 0 || ['간식','문구','면제권'].indexOf(c0) >= 0) ? c0 : (c0 ? '기타' : '');
           var bq = h('묶음 수량') >= 0 ? r[h('묶음 수량')] : '', bp = h('묶음 가격') >= 0 ? r[h('묶음 가격')] : '';
           var unit = h('개별 가격') >= 0 ? r[h('개별 가격')] : '', qty = h('수량') >= 0 ? r[h('수량')] : '';
           var bmix = h('묶음 수량 및 가격') >= 0 ? r[h('묶음 수량 및 가격')] : '';
@@ -972,7 +974,9 @@ function 물품구매시트() {
           var link = h('구매 링크') >= 0 ? r[h('구매 링크')] : '';
           var init = h('초기 재고') >= 0 ? r[h('초기 재고')] : qty;
           if (buyq === '') buyq = init;      // 예전 표는 초기 재고 = 구매 수량으로 봄
-          carry.push([nm, cat, bundle, unit === '' ? '' : Number(unit), buyq === '' ? '' : Number(buyq), '', init === '' ? '' : Number(init), '', link, sale === 'N' ? 'N' : 'Y']);
+          var sq = h('판매 수량') >= 0 ? r[h('판매 수량')] : '';   // 예전 '초기 재고'는 구매량과 같았으므로 비워 둠 (= 구매량 따라감)
+          var done = h('구매 완료') >= 0 ? r[h('구매 완료')] === true : false;
+          carry.push([nm, cat, bundle, unit === '' ? '' : Number(unit), buyq === '' ? '' : Number(buyq), '', sq === '' ? '' : Number(sq), '', link, sale === 'N' ? 'N' : 'Y', '', '', done]);
         });
       }
       var all = sh.getRange(1,1,sh.getMaxRows(),sh.getMaxColumns());
@@ -986,21 +990,20 @@ function 물품구매시트() {
   sh.setTabColor('#ff9800');
 
   sh.getRange('A1').setValue('🛒 물품 구매 · 예산 관리').setFontSize(18).setFontWeight('bold').setFontColor('#b50005');
-  sh.getRange('A2').setValue('흰 칸 직접 입력. 구매량 = 사이트 초기재고 (추가 주문 시 구매량만 늘리면 자동 반영). 총액·초기 재고·현 재고는 자동. 판매 여부 N = 사이트 미판매.').setFontColor('#777777').setFontSize(10);
+  sh.getRange('A2').setValue('흰 칸 직접 입력. 구매량 = 실제 산 개수 / 판매 수량 = 사이트에 걸 개수 (비우면 구매량과 같음). 판매됨이 구매량의 80% 넘으면 ⚠️, 넘어서면 🔴 추가 구매 필요. 구매 완료는 체크박스.').setFontColor('#777777').setFontSize(10);
 
   sh.getRange(3,1,1,BUY_H.length).setValues([BUY_H]).setFontWeight('bold').setFontColor('#ffffff').setHorizontalAlignment('center').setVerticalAlignment('middle');
-  sh.getRange(3,1,1,10).setBackground('#ff9800'); sh.getRange(3,6).setBackground('#9e9e9e'); sh.getRange(3,7).setBackground('#9e9e9e'); sh.getRange(3,8).setBackground('#9e9e9e');
-  sh.getRange(3,11,1,3).clearContent().clearFormat();
+  sh.getRange(3,1,1,13).setBackground('#ff9800'); [6,8,11,12].forEach(function(c){ sh.getRange(3,c).setBackground('#9e9e9e'); });
+  sh.getRange(3,13).setBackground('#2e7d32');
   sh.setRowHeight(3, 32); sh.setFrozenRows(3);
-  [170,80,150,90,80,100,80,80,200,80].forEach(function(w,i){ sh.setColumnWidth(i+1, w); });
+  [170,80,150,90,80,100,80,80,200,80,80,130,80].forEach(function(w,i){ sh.setColumnWidth(i+1, w); });
 
   // 예전 수식 칸 정리 (함수 없이 직접 입력하도록)
-  if (carry.length) { sh.getRange(first,1,ROWS,13).clearContent(); sh.getRange(first,1,carry.length,10).setValues(carry); }
+  if (carry.length) { sh.getRange(first,1,ROWS,13).clearContent(); sh.getRange(first,1,carry.length,13).setValues(carry); }
   else {
     var fm = sh.getRange(first,3,ROWS,3).getFormulas();   // 직접 입력 칸에 남은 수식 정리
     fm.forEach(function(row, i){ row.forEach(function(f, j){ if (f) sh.getRange(first+i, 3+j).clearContent(); }); });
   }
-  sh.getRange(first,11,ROWS,3).clearContent().clearFormat().clearDataValidations();
 
   var POOL_SW = Object.keys(BUY_POOL).map(function(k){ return '"' + k + '","' + BUY_POOL[k] + '",'; }).join('');
   var fF = [], hF = [];
@@ -1009,26 +1012,45 @@ function 물품구매시트() {
     hF.push(['=IF($A' + r + '="","",IFERROR(INDEX(\'물품\'!$A:$Z, MATCH($A' + r + ', INDEX(\'물품\'!$A:$Z,0,MATCH("이름",\'물품\'!$1:$1,0)),0), MATCH("현재고",\'물품\'!$1:$1,0)),IFERROR(INDEX(\'물품\'!$A:$Z, MATCH(SWITCH($B' + r + ',' + POOL_SW + '""), INDEX(\'물품\'!$A:$Z,0,MATCH("이름",\'물품\'!$1:$1,0)),0), MATCH("현재고",\'물품\'!$1:$1,0)),"없음")))']);
   }
   sh.getRange(first,6,ROWS,1).setFormulas(fF);
-  var gF = []; for (var r2 = first; r2 <= last; r2++) gF.push(['=IF($E' + r2 + '="","",$E' + r2 + ')']);
   sh.getRange(first,6,ROWS,3).clearDataValidations();  // 예전 '숫자만' 규칙이 수식을 막지 않게 먼저 해제
-  sh.getRange(first,7,ROWS,1).setFormulas(gF);
+  var g7 = sh.getRange(first,7,ROWS,1).getFormulas();   // 예전 '초기 재고' 수식(=구매량)은 지움 → 빈칸 = 구매량
+  g7.forEach(function(row, i){ if (row[0]) sh.getRange(first+i, 7).clearContent(); });
   sh.getRange(first,8,ROWS,1).setFormulas(hF);
+  // 판매됨(K) · 추가 구매(L)
+  var SW = 'IFERROR(SWITCH($B{r},' + POOL_SW + '""),"")';
+  var groups = {}; Object.keys(BUY_POOL).forEach(function(c){ (groups[BUY_POOL[c]] = groups[BUY_POOL[c]] || []).push(c); });
+  var BR = '$B$' + first + ':$B$' + last, ER = '$E$' + first + ':$E$' + last;
+  var ownPairs = Object.keys(BUY_POOL).map(function(c){
+    return '"' + c + '",' + groups[BUY_POOL[c]].map(function(c2){ return 'SUMIF(' + BR + ',"' + c2 + '",' + ER + ')'; }).join('+');
+  }).join(',');
+  var kF = [], lF = [];
+  for (var r3 = first; r3 <= last; r3++) {
+    var sw = SW.replace(/\{r\}/g, r3);
+    kF.push(['=IF($A' + r3 + '="","",IFERROR(LET(t,' + sw + ',tg,IF(t="",$A' + r3 + ',t),rr,MATCH(tg,INDEX(\'물품\'!$A:$Z,0,MATCH("이름",\'물품\'!$1:$1,0)),0),INDEX(\'물품\'!$A:$Z,rr,MATCH("초기재고",\'물품\'!$1:$1,0))-INDEX(\'물품\'!$A:$Z,rr,MATCH("현재고",\'물품\'!$1:$1,0))),""))']);
+    lF.push(['=IF(OR($A' + r3 + '="",$K' + r3 + '=""),"",LET(o,SWITCH($B' + r3 + ',' + ownPairs + ',N($E' + r3 + ')),k,$K' + r3 + ',IF(o=0,IF(k>0,"🔴 추가 구매 필요","—"),IF(k>o,"🔴 추가 구매 필요",IF(k>=o*0.8,"⚠️ 곧 부족","✅ 여유")))))']);
+  }
+  sh.getRange(first,11,ROWS,2).clearDataValidations();
+  sh.getRange(first,11,ROWS,1).setFormulas(kF);
+  sh.getRange(first,12,ROWS,1).setFormulas(lF);
+  sh.getRange(first,13,ROWS,1).clearDataValidations().insertCheckboxes();
   var sv = sh.getRange(first,1,ROWS,10).getValues();
   sv.forEach(function(row, i){ if (String(row[0]).trim() && String(row[9]).trim() === '') sh.getRange(first+i,10).setValue('Y'); });
 
   sh.getBandings().forEach(function(b){ b.remove(); });
-  sh.getRange(3,1,ROWS+1,10).applyRowBanding(SpreadsheetApp.BandingTheme.ORANGE, true, false).setHeaderRowColor('#ff9800').setFirstRowColor('#ffffff').setSecondRowColor('#fff6e5');
-  sh.getRange(first,1,ROWS,10).setVerticalAlignment('middle');
-  sh.getRange(first,2,ROWS,9).setHorizontalAlignment('center').setFontColor('#000000').setFontWeight('normal');
+  sh.getRange(3,1,ROWS+1,13).applyRowBanding(SpreadsheetApp.BandingTheme.ORANGE, true, false).setHeaderRowColor('#ff9800').setFirstRowColor('#ffffff').setSecondRowColor('#fff6e5');
+  sh.getRange(first,1,ROWS,13).setVerticalAlignment('middle');
+  sh.getRange(first,2,ROWS,12).setHorizontalAlignment('center').setFontColor('#000000').setFontWeight('normal');
   sh.getRange(first,3,ROWS,1).setNumberFormat('@');
   sh.getRange(first,4,ROWS,1).setNumberFormat('#,##0"원"');
   sh.getRange(first,5,ROWS,1).setNumberFormat('#,##0"개"');
   sh.getRange(first,6,ROWS,1).setNumberFormat('#,##0"원"').setBackground('#f3f3f3').setFontColor('#333333').setFontWeight('bold');
-  sh.getRange(first,7,ROWS,1).setNumberFormat('#,##0"개"').setBackground('#f3f3f3').setFontColor('#555555');
+  sh.getRange(first,7,ROWS,1).setNumberFormat('#,##0"개"').setBackground(null).setFontColor('#000000');
+  sh.getRange(first,11,ROWS,1).setNumberFormat('#,##0"개"').setBackground('#f3f3f3').setFontColor('#333333').setFontWeight('bold');
+  sh.getRange(first,12,ROWS,1).setBackground('#f3f3f3').setFontWeight('bold');
   sh.getRange(first,8,ROWS,1).setNumberFormat('#,##0"개"').setBackground('#f3f3f3').setFontColor('#555555').setFontWeight('bold');
   sh.getRange(first,9,ROWS,1).setHorizontalAlignment('left').setFontColor('#1565c0').setNumberFormat('@');
 
-  sh.getRange(first,1,ROWS,10).clearDataValidations();
+  sh.getRange(first,1,ROWS,10).clearDataValidations();  // (K~M 수식·체크박스는 그대로)
   sh.getRange(first,2,ROWS,1).setDataValidation(SpreadsheetApp.newDataValidation()
     .requireValueInList(BUY_CATS, true).setAllowInvalid(true).build());
   var it = ss.getSheetByName(TAB_NAMES.items);
@@ -1041,15 +1063,18 @@ function 물품구매시트() {
   }
   var num = SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText('숫자만 입력 가능함').build();
   sh.getRange(first,4,ROWS,2).setDataValidation(num);
-  sh.getRange(first,7,ROWS,1).clearDataValidations();
+  sh.getRange(first,7,ROWS,1).setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText('숫자만 입력 가능함 (비우면 구매량과 같음)').build());
   sh.getRange(first,10,ROWS,1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Y','N'], true).setAllowInvalid(false).build());
   sh.getRange(3,1,1,13).clearNote();
   sh.getRange(3,1).setNote('[물품] 탭의 "이름"과 동일하게 입력 시 현 재고 자동 연동됨');
   sh.getRange(3,3).setNote('자유 입력 (예: 100개 / 10,000원). 계산에는 쓰이지 않음');
   sh.getRange(3,4).setNote('1개당 가격 직접 입력');
-  sh.getRange(3,5).setNote('실제 구매한 개수 직접 입력 (면제권은 재단한 매수). 사이트 초기재고로 자동 반영됨. 추가 주문 시 이 숫자를 늘리면 됨');
+  sh.getRange(3,5).setNote('실제로 구매한(보유한) 개수 직접 입력 (면제권은 재단한 매수). 예산 계산과 추가 구매 경고 기준. 추가로 사면 이 숫자를 늘리면 됨');
   sh.getRange(3,6).setNote('자동 계산: 개별 가격 × 구매량. 사용 예산은 이 칸의 합계임');
-  sh.getRange(3,7).setNote('자동: 구매량과 같음. [물품] 탭 초기재고로 자동 반영됨 (랜덤 묶음은 합계). 추가 주문 시 구매량만 늘리면 됨');
+  sh.getRange(3,7).setNote('사이트에 걸 판매 개수 직접 입력. 비우면 구매량과 같음. [물품] 탭 초기재고로 자동 반영됨 (랜덤 묶음은 합계)');
+  sh.getRange(3,11).setNote('자동: 지금까지 팔린 개수 (랜덤 묶음은 묶음 전체 판매 수)');
+  sh.getRange(3,12).setNote('자동: 팔린 개수가 구매량의 80% 이상이면 ⚠️ 곧 부족, 구매량을 넘으면 🔴 추가 구매 필요 (줄 전체 빨간색). 랜덤 묶음은 같은 묶음 구매량 합계 기준');
+  sh.getRange(3,13).setNote('물건을 실제로 샀으면 체크. 체크한 줄은 연두색으로 표시됨');
   sh.getRange(3,8).setNote('자동 연동: [물품] 탭의 현재고 (판매 시 차감됨). 랜덤 지급 묶음(사탕/젤리·짭짤/달콤과자·랜덤 연필·랜덤 지우개)은 사이트 판매 물품의 공통 재고로 표시됨. 사이트 미판매 물품은 "없음"');
   sh.getRange(3,9).setNote('구매처 주소 입력 (클릭 시 바로 열림)');
   sh.getRange(3,10).setNote('Y = 사이트 마켓에서 판매 / N = 사이트 미판매 (경품·현장 지급용). [물품 구매 목록 → 사이트 물품 맞추기] 실행 시 반영됨');
@@ -1057,36 +1082,39 @@ function 물품구매시트() {
   // ---- 오른쪽: 큰 예산 박스 (N~R, 3행부터) ----
   var Fr = 'F' + first + ':F' + last;
   if (prevBudget === null) prevBudget = 0;
-  var area = sh.getRange('K1:S25');
+  var area = sh.getRange('O1:T25');
   area.breakApart(); area.clear(); area.clearDataValidations(); area.clearNote();
-  for (var cn = 11; cn <= 13; cn++) sh.setColumnWidth(cn, 30);
-  for (var cn2 = 14; cn2 <= 18; cn2++) sh.setColumnWidth(cn2, 85);
+  sh.setColumnWidth(14, 24);
+  for (var cn2 = 15; cn2 <= 19; cn2++) sh.setColumnWidth(cn2, 85);
   var L = function(a1, text, bg){ return sh.getRange(a1).merge().setValue(text).setFontWeight('bold').setFontSize(14).setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground(bg).setFontColor('#ffffff'); };
   var V = function(a1, bg, size){ return sh.getRange(a1).merge().setFontWeight('bold').setFontSize(size).setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground(bg).setNumberFormat('#,##0"원"'); };
-  sh.getRange('N3:R3').merge().setValue('💰 예산 현황').setFontSize(16).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground('#b50005').setFontColor('#ffffff');
-  L('N4:R4', '총 예산 (직접 입력)', '#5c6bc0');
-  V('N5:R6', '#ffffff', 26).setValue(prevBudget).setFontColor('#283593').setNote('총 예산 직접 입력');
-  L('N7:R7', '사용 예산', '#ef6c00');
-  V('N8:R9', '#fff3e0', 26).setFontColor('#e65100').setFormula('=SUM(' + Fr + ')')
+  sh.getRange('O3:S3').merge().setValue('💰 예산 현황').setFontSize(16).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground('#b50005').setFontColor('#ffffff');
+  L('O4:S4', '총 예산 (직접 입력)', '#5c6bc0');
+  V('O5:S6', '#ffffff', 26).setValue(prevBudget).setFontColor('#283593').setNote('총 예산 직접 입력');
+  L('O7:S7', '사용 예산', '#ef6c00');
+  V('O8:S9', '#fff3e0', 26).setFontColor('#e65100').setFormula('=SUM(' + Fr + ')')
     .setNote('자동 계산: 왼쪽 표 총액의 합계');
-  L('N10:R10', '남은 예산', '#2e7d32');
-  V('N11:R12', '#e8f5e9', 30).setFontColor('#1b5e20').setFormula('=N5-N8').setNote('자동 계산: 총 예산 − 사용 예산');
-  sh.getRange('N14:O14').merge().setValue('총 인원').setFontWeight('bold').setHorizontalAlignment('center').setBackground('#fff3e0');
-  sh.getRange('P14:R14').merge().setFontWeight('bold').setHorizontalAlignment('center').setBackground('#f3f3f3').setNumberFormat('#,##0"명"')
+  L('O10:S10', '남은 예산', '#2e7d32');
+  V('O11:S12', '#e8f5e9', 30).setFontColor('#1b5e20').setFormula('=O5-O8').setNote('자동 계산: 총 예산 − 사용 예산');
+  sh.getRange('O14:P14').merge().setValue('총 인원').setFontWeight('bold').setHorizontalAlignment('center').setBackground('#fff3e0');
+  sh.getRange('Q14:S14').merge().setFontWeight('bold').setHorizontalAlignment('center').setBackground('#f3f3f3').setNumberFormat('#,##0"명"')
     .setFormula('=IFERROR(COUNTIFS(INDEX(\'학생\'!$A:$Z,0,MATCH("이름",\'학생\'!$1:$1,0)),"<>",INDEX(\'학생\'!$A:$Z,0,MATCH("학년",\'학생\'!$1:$1,0)),"<>샘플")-1,0)')
     .setNote('자동 집계: [학생] 탭 학생 수 (샘플 학생 제외)');
-  sh.getRange('N15:O15').merge().setValue('1인당 사용 금액').setFontWeight('bold').setHorizontalAlignment('center').setBackground('#fff3e0');
-  sh.getRange('P15:R15').merge().setFontWeight('bold').setHorizontalAlignment('center').setBackground('#f3f3f3').setNumberFormat('#,##0"원"')
-    .setFormula('=IF(P14>0,N8/P14,"")');
+  sh.getRange('O15:P15').merge().setValue('1인당 사용 금액').setFontWeight('bold').setHorizontalAlignment('center').setBackground('#fff3e0');
+  sh.getRange('Q15:S15').merge().setFontWeight('bold').setHorizontalAlignment('center').setBackground('#f3f3f3').setNumberFormat('#,##0"원"')
+    .setFormula('=IF(Q14>0,O8/Q14,"")');
   for (var rr = 4; rr <= 12; rr++) sh.setRowHeight(rr, 30);
-  sh.getRange('N3:R12').setBorder(true,true,true,true,false,false,'#5c2b10',SpreadsheetApp.BorderStyle.SOLID_THICK);
-  ['N4:R6','N7:R9','N10:R12'].forEach(function(a){ sh.getRange(a).setBorder(true,true,true,true,false,false,'#5c2b10',SpreadsheetApp.BorderStyle.SOLID_MEDIUM); });
-  sh.getRange('N14:R15').setBorder(true,true,true,true,true,true,'#bdbdbd',SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange('O3:S12').setBorder(true,true,true,true,false,false,'#5c2b10',SpreadsheetApp.BorderStyle.SOLID_THICK);
+  ['O4:S6','O7:S9','O10:S12'].forEach(function(a){ sh.getRange(a).setBorder(true,true,true,true,false,false,'#5c2b10',SpreadsheetApp.BorderStyle.SOLID_MEDIUM); });
+  sh.getRange('O14:S15').setBorder(true,true,true,true,true,true,'#bdbdbd',SpreadsheetApp.BorderStyle.SOLID);
   sh.setConditionalFormatRules([
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$N$11<0').setBackground('#ffcdd2').setFontColor('#b50005').setRanges([sh.getRange('N11:R12')]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND($N$5>0,$N$11>=0,$N$11<=$N$5*0.1)').setBackground('#ffe0b2').setFontColor('#e65100').setRanges([sh.getRange('N11:R12')]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$O$11<0').setBackground('#ffcdd2').setFontColor('#b50005').setRanges([sh.getRange('O11:S12')]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND($O$5>0,$O$11>=0,$O$11<=$O$5*0.1)').setBackground('#ffe0b2').setFontColor('#e65100').setRanges([sh.getRange('O11:S12')]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$H' + first + '="없음"').setFontColor('#bbbbbb').setRanges([sh.getRange(first,8,ROWS,1)]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(ISNUMBER($H' + first + '),$H' + first + '<=10)').setBackground('#ffd6d3').setFontColor('#b50005').setRanges([sh.getRange(first,8,ROWS,1)]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LEFT($L' + first + ',2)="🔴"').setBackground('#ffcdd2').setFontColor('#b50005').setRanges([sh.getRange(first,1,ROWS,13)]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LEFT($L' + first + ',2)="⚠"').setBackground('#fff3c4').setRanges([sh.getRange(first,12,ROWS,1)]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$M' + first + '=TRUE').setBackground('#e6f4ea').setRanges([sh.getRange(first,1,ROWS,13)]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$J' + first + '="N"').setBackground('#eeeeee').setFontColor('#888888').setRanges([sh.getRange(first,1,ROWS,10)]).build()
   ]);
   SpreadsheetApp.flush();
@@ -1155,7 +1183,7 @@ function 새물품목록적용() {
   var out = BUY_SEED.map(function(sr){
     var k = sr[0] + '|' + sr[1], old = (prev[k] || []).shift();
     var get = function(name){ return old ? old[bh.indexOf(name)] : ''; };
-    return [sr[0], sr[1], get('묶음 수량 및 가격'), get('개별 가격') === '' && sr[3] ? sr[3] : get('개별 가격'), get('구매량') === '' && sr[4] ? sr[4] : get('구매량'), null, get('초기 재고'), null, get('구매 링크'), sr[2] || 'Y'];
+    return [sr[0], sr[1], get('묶음 수량 및 가격'), get('개별 가격') === '' && sr[3] ? sr[3] : get('개별 가격'), get('구매량') === '' && sr[4] ? sr[4] : get('구매량'), null, get('판매 수량'), null, get('구매 링크'), sr[2] || 'Y'];
   });
   buy.getRange(first,1,120,5).clearContent(); buy.getRange(first,7,120,1).clearContent(); buy.getRange(first,9,120,2).clearContent();
   out.forEach(function(r, i){
@@ -1207,12 +1235,12 @@ function 물품구매목록정리_(ss) {
     if (sr[3] && v[3] === '') v[3] = sr[3]; if (sr[4] && v[4] === '') v[4] = sr[4];
     return v;
   }).concat(extra);
-  if (n) { sh.getRange(first,1,n,5).clearContent(); sh.getRange(first,9,n,2).clearContent(); }
+  if (n) { sh.getRange(first,1,n,5).clearContent(); sh.getRange(first,7,n,1).clearContent(); sh.getRange(first,9,n,2).clearContent(); sh.getRange(first,13,n,1).clearContent(); }
   if (out.length) {
     sh.getRange(first,1,out.length,5).setValues(out.map(function(r){ return r.slice(0,5); }));
-    out.forEach(function(r){ if (r[4] === '' && r[6] !== '' && !isNaN(Number(r[6]))) r[4] = Number(r[6]); });  // 예전 초기 재고만 있던 줄은 구매량으로
-    sh.getRange(first,1,out.length,5).setValues(out.map(function(r){ return r.slice(0,5); }));
+    sh.getRange(first,7,out.length,1).setValues(out.map(function(r){ var g = r[6]; return [g === '' || g === null || isNaN(Number(g)) || /^=/.test(String(g)) ? '' : Number(g)]; }));
     sh.getRange(first,9,out.length,2).setValues(out.map(function(r){ return [r[8], r[9]]; }));
+    sh.getRange(first,13,out.length,1).setValues(out.map(function(r){ return [r[12] === true]; }));
   }
 }
 function 물품구매목록정리() {
