@@ -46,6 +46,7 @@ var SEED = {
     ['squishy','굿즈','크리스마스 스쿼시',4000,100,'','squishy','Y',''],
     ['keyring','굿즈','크리스마스 키링',2000,100,'','keyring','Y',''],
     ['xmas_candy','굿즈','크리스마스 사탕',1000,100,'','lollipop','Y',''],
+    ['ic13t52','굿즈','DYB 그립톡',2000,180,'','griptok','Y',''],
     ['eraser_gacha','문구','포스의 랜덤 지우개',3000,100,'','eraser_gacha','Y','포스가 고른 치이카와 or DYB 지우개 중 하나를 랜덤으로 받아요!'],
     ['candy','간식','캔디 (담라)',0,100,'','damla','숨김','랜덤박스 7등 경품 (사이트 판매 X)']
   ],
@@ -56,13 +57,14 @@ var SEED = {
   // 가중치 = 확률(%)
   box: [
     ['1등','배달의 민족 3만원권','baemin',1,1,1],
-    ['2등','한과목 숙제 면제권','cp_hw',9,100,100],
-    ['3등','이브의 랜덤 짭짤 과자','snack_b',10,100,100],
-    ['4등','크리스마스 사탕','lollipop',10,100,100],
-    ['5등','재시험 면제권','cp_retest',10,100,100],
-    ['6등','크리스마스 연필','xmas_pencil',10,100,100],
-    ['7등','단어커트 +5','cp_word',20,100,100],
-    ['8등','담라 젤리','damla',30,100,100]
+    ['2등','춘식이 굿즈 (선풍기 or 보조배터리)','fan_battery',1,6,6],
+    ['3등','한과목 숙제 면제권','cp_hw',9,100,100],
+    ['4등','이브의 랜덤 짭짤 과자','snack_b',10,100,100],
+    ['5등','크리스마스 사탕','lollipop',10,100,100],
+    ['6등','재시험 면제권','cp_retest',10,100,100],
+    ['7등','크리스마스 연필','xmas_pencil',10,100,100],
+    ['8등','단어커트 +5','cp_word',20,100,100],
+    ['9등','담라 젤리','damla',29,100,100]
   ],
   // 칸, 표시(룰렛 글자), 상품명(시트·당첨 기록), 이미지(비우면 글자만 + 작은 칸), 확률(%), 남은수량
   roul: [
@@ -1040,7 +1042,7 @@ function 꾸미기() {
       sh.setFrozenColumns(2); if (sh.getFilter()) sh.getFilter().remove(); sh.getRange(1,1,sh.getMaxRows(),n).createFilter(); }
     if (k === 'comments') { var cc = body('내용'); if (cc) { cc.setWrap(true).setHorizontalAlignment('left'); sh.setColumnWidth(col('내용'), 320); } }
     if (k === 'box') {
-      var gr = body('등급'); if (gr) gr.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['1등','2등','3등','4등','5등','6등','7등','8등'], true).setAllowInvalid(true).build());
+      var gr = body('등급'); if (gr) gr.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['1등','2등','3등','4등','5등','6등','7등','8등','9등'], true).setAllowInvalid(true).build());
     }
 
     // colour rules
