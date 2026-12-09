@@ -426,6 +426,9 @@ section.view.on{display:block}
 .bonus-head img{width:120px;flex:none;animation:bob 2.4s infinite}
 .bonus-head h3{font-size:clamp(29px,5.5vw,40px);color:var(--deep)}
 .bonus-head p{font-size:clamp(20px,4.0vw,24px)}
+.bonus-head p .bnote{font-size:.75em;color:#7a9a6a;white-space:nowrap}
+.bonus-head p{word-break:keep-all}.bonus-head p .nw{white-space:nowrap}
+@media (max-width:760px){.bonus-head .pcbr{display:none}}
 .bonus-head b{color:var(--red);font-size:1.25em}
 .letter{margin:40px 0 0;position:relative}
 .env{position:relative;height:90px;background:#ffb3c7;border:3px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;overflow:hidden}
@@ -691,7 +694,7 @@ footer{position:relative;z-index:2;margin-top:70px}
     <section class="view" id="v-bonus">
       <div class="bonus-head">
         <img src="img/ch/scarf.webp" alt="" class="scarf">
-        <div><h3>추가 포인트 받기 💝</h3><p class="hand">담임선생님께 편지를 쓰면 <b id="lpBig">1,000</b> 포인트를 받아요!</p></div>
+        <div><h3>추가 포인트 받기 💝</h3><p class="hand">담임 선생님께 크리스마스 편지를 쓰면 <span class="nw"><b id="lpBig">1,000</b> 포인트,</span><br class="pcbr"> DYB 칭찬 댓글을 달면 <span class="nw"><b id="cpBig">500</b> 포인트를</span> 받아요! <span class="bnote">(바르고 고운 말만 사용해주세요!)</span></p></div>
       </div>
 
       <form class="letter" id="letterForm" autocomplete="off">
@@ -1167,6 +1170,7 @@ let lettersInit=false;
 function renderBonus(){
   const L=S.letter||{sent:0,max:1,points:1000};
   $('lpBig').textContent=won(L.points);
+  if(typeof COMMENT_POINTS!=='undefined') $('cpBig').textContent=won(COMMENT_POINTS);
   if(!lettersInit){ $('lWriter').value=S.user.name; lettersInit=true; }
   $('lStatus').innerHTML=L.sent<L.max?`처음 보내는 편지는 <b style="color:var(--red)">+${won(L.points)} 포인트</b>!`:`<span class="ok">✅ 편지 포인트는 이미 받았어요 (편지는 더 보낼 수 있어요)</span>`;
   const CM=S.comment||{mine:0,max:1,points:500};
