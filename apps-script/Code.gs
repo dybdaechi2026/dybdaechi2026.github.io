@@ -115,7 +115,7 @@ function E_findUser(db, name, pw){
   if (!name) throw new Error('이름을 적어 줘!');
   if (name === TEACHER.name) {
     if (pw !== E_pw(TEACHER.pw)) throw new Error('초대장 번호가 틀렸어요!');
-    return {'이름':TEACHER.name, '비밀번호':TEACHER.pw, '포인트':TEACHER.points, '학년':'선생님', '담임':'', _teacher:true};
+    return {'이름':TEACHER.name, '비밀번호':TEACHER.pw, '포인트':POINT_CAP, '학년':'선생님', '담임':'', _teacher:true};
   }
   var same = db.users.filter(function(x){ return E_str(x['이름']) === name; });
   if (!same.length) throw new Error('명단에 없는 이름이에요. 선생님께 확인해 주세요!');
@@ -131,7 +131,7 @@ function E_used(db, u, game){
   return db.wins.filter(function(w){ return E_isMe(w,u) && E_str(w['게임'])===game && E_str(w['상품명'])!==ROUL_AGAIN; }).length;
 }
 function E_tickets(db, u){
-  if (E_isT(u)) return { box: 999, roul: 999 };
+  if (E_isT(u)) return { box: 1, roul: 1 };   // 시연: 학생 화면처럼 1장씩 (써도 안 줄어요)
   return { box: E_bought(db,u,'ticket_box') - E_used(db,u,'랜덤박스'),
            roul: E_bought(db,u,'ticket_roul') - E_used(db,u,'룰렛') };
 }
@@ -141,7 +141,7 @@ function E_state(db, u){
     user: { name: name, demo: E_isT(u), points: E_num(u['포인트']), tickets: E_tickets(db,u), grade: E_str(u['학년']), teacher: E_str(u['담임']) },
     items: db.items.filter(function(i){ return E_str(i['ID']) !== '' && !E_hidden(i); }).map(function(i){ var id=E_str(i['ID']), st=E_stock(db,i); return { off: !E_onSale(i), prep: E_num(i['가격']) <= 0,
       id:id, cat:E_str(i['카테고리']), name:E_str(i['이름']), price:E_num(i['가격']), stock:st.day, base:st.base,
-      limit:E_isT(u) ? 999 : E_limit(i), img:E_str(i['이미지']), desc:E_str(i['설명']), mine:E_isT(u) ? 0 : E_bought(db,u,id) }; }),
+      limit:E_limit(i), img:E_str(i['이미지']), desc:E_str(i['설명']), mine:E_isT(u) ? 0 : E_bought(db,u,id) }; }),
     box: db.box.filter(function(b){ return E_str(b['상품명']); }).map(function(b){ var p = E_prizeLeft(db, b); return {grade:E_str(b['등급']), name:E_str(b['상품명']), img:E_str(b['이미지']), left:p.left, init:p.init}; }),
     roul: db.roul.filter(function(r){ return E_str(r['상품명']); }).map(function(r){ return {name:E_str(r['표시']) || E_str(r['상품명']), full:E_str(r['상품명']), img:E_str(r['이미지']), left:E_prizeLeft(db, r).left}; }),
     wins: (function(){ var m = function(w){ return {t:E_str(w['시간']), who:E_who(db,w), nm:E_mask(w['이름']), g:E_gradeOf(db,w), game:E_str(w['게임']), grade:E_str(w['등급']), prize:E_str(w['상품명']), img:E_str(w['이미지'])}; };
