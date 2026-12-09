@@ -107,9 +107,16 @@ function E_prizeLeft(db, row){
 function E_pw(v){ return E_str(v).replace(/\s/g,'').toUpperCase(); }
 function E_key(u){ return E_str(u['이름']) + '|' + E_pw(u['비밀번호']); }
 function E_isMe(row, u){ var c = E_str(row['학생코드']); return c ? c === E_key(u) : E_str(row['이름']) === E_str(u['이름']); }
+/* ---------- 선생님 시연용 계정: 포인트·참가권 무제한, 기록은 하나도 안 남아요 ---------- */
+var TEACHER = { name: 'DYB선생님', pw: 'DYB1004', points: 9999999 };
+function E_isT(u){ return !!(u && u._teacher); }
 function E_findUser(db, name, pw){
   name = E_str(name); pw = E_pw(pw);
   if (!name) throw new Error('이름을 적어 줘!');
+  if (name === TEACHER.name) {
+    if (pw !== E_pw(TEACHER.pw)) throw new Error('초대장 번호가 틀렸어요!');
+    return {'이름':TEACHER.name, '비밀번호':TEACHER.pw, '포인트':TEACHER.points, '학년':'선생님', '담임':'', _teacher:true};
+  }
   var same = db.users.filter(function(x){ return E_str(x['이름']) === name; });
   if (!same.length) throw new Error('명단에 없는 이름이에요. 선생님께 확인해 주세요!');
   var u = same.filter(function(x){ return E_pw(x['비밀번호']) === pw; })[0];
@@ -124,16 +131,17 @@ function E_used(db, u, game){
   return db.wins.filter(function(w){ return E_isMe(w,u) && E_str(w['게임'])===game && E_str(w['상품명'])!==ROUL_AGAIN; }).length;
 }
 function E_tickets(db, u){
+  if (E_isT(u)) return { box: 999, roul: 999 };
   return { box: E_bought(db,u,'ticket_box') - E_used(db,u,'랜덤박스'),
            roul: E_bought(db,u,'ticket_roul') - E_used(db,u,'룰렛') };
 }
 function E_state(db, u){
   var name = E_str(u['이름']);
   return {
-    user: { name: name, points: E_num(u['포인트']), tickets: E_tickets(db,u), grade: E_str(u['학년']), teacher: E_str(u['담임']) },
+    user: { name: name, demo: E_isT(u), points: E_num(u['포인트']), tickets: E_tickets(db,u), grade: E_str(u['학년']), teacher: E_str(u['담임']) },
     items: db.items.filter(function(i){ return E_str(i['ID']) !== '' && !E_hidden(i); }).map(function(i){ var id=E_str(i['ID']), st=E_stock(db,i); return { off: !E_onSale(i), prep: E_num(i['가격']) <= 0,
       id:id, cat:E_str(i['카테고리']), name:E_str(i['이름']), price:E_num(i['가격']), stock:st.day, base:st.base,
-      limit:E_limit(i), img:E_str(i['이미지']), desc:E_str(i['설명']), mine:E_bought(db,u,id) }; }),
+      limit:E_isT(u) ? 999 : E_limit(i), img:E_str(i['이미지']), desc:E_str(i['설명']), mine:E_isT(u) ? 0 : E_bought(db,u,id) }; }),
     box: db.box.filter(function(b){ return E_str(b['상품명']); }).map(function(b){ var p = E_prizeLeft(db, b); return {grade:E_str(b['등급']), name:E_str(b['상품명']), img:E_str(b['이미지']), left:p.left, init:p.init}; }),
     roul: db.roul.filter(function(r){ return E_str(r['상품명']); }).map(function(r){ return {name:E_str(r['표시']) || E_str(r['상품명']), full:E_str(r['상품명']), img:E_str(r['이미지']), left:E_prizeLeft(db, r).left}; }),
     wins: (function(){ var m = function(w){ return {t:E_str(w['시간']), who:E_who(db,w), nm:E_mask(w['이름']), g:E_gradeOf(db,w), game:E_str(w['게임']), grade:E_str(w['등급']), prize:E_str(w['상품명']), img:E_str(w['이미지'])}; };
@@ -157,6 +165,7 @@ function E_order(db, req, now){
   cart.forEach(function(c){
     var it = db.items.filter(function(i){ return E_str(i['ID']) === E_str(c.id) && E_onSale(i); })[0];
     if (!it) throw new Error('지금 팔지 않는 물건이 장바구니에 있어요.');
+    if (E_isT(u)) { var tq = Math.max(1, Math.floor(E_num(c.qty))); total += E_num(it['가격']) * tq; lines.push({it:it, q:tq}); return; }
     if (E_num(it['가격']) <= 0) throw new Error(E_str(it['이름']) + '은(는) 아직 판매 준비 중이에요!');
     var q = Math.floor(E_num(c.qty)), stock = E_stock(db,it).day, lim = E_limit(it);
     if (stock < q) throw new Error(stock <= 0 ? E_str(it['이름']) + '은(는) 오늘 다 팔렸어요!' : E_str(it['이름']) + ' 수량이 부족해요! 조금만 줄여 주세요.');
@@ -165,6 +174,7 @@ function E_order(db, req, now){
     if (E_bought(db,u,E_str(it['ID'])) + inCart[E_str(it['ID'])] > lim) throw new Error(E_str(it['이름']) + '은(는) 한 사람당 ' + lim + '개까지만 살 수 있어요!');
     total += E_num(it['가격']) * q; lines.push({it:it, q:q});
   });
+  if (E_isT(u)) return { orderNo: 'DEMO', total: total, demo: true, lines: lines.map(function(l){ return {name:E_str(l.it['이름']), qty:l.q, img:E_str(l.it['이미지'])}; }) };   // 시연용: 저장 안 함
   if (total > E_num(u['포인트'])) throw new Error('포인트가 부족해요! (필요 ' + total.toLocaleString() + ' / 내 포인트 ' + E_num(u['포인트']).toLocaleString() + ')');
   var no = 'D' + String(Date.now()).slice(-6) + Math.floor(Math.random()*90+10);
   u['포인트'] = E_num(u['포인트']) - total; E_mark(u,'포인트');
@@ -178,7 +188,7 @@ function E_play(db, req, now, rand){
   var u = E_findUser(db, req.name, req.pw), name = E_str(u['이름']);
   var isRoul = req.game === 'roul', game = isRoul ? '룰렛' : '랜덤박스';
   var t = E_tickets(db, u);
-  if ((isRoul ? t.roul : t.box) < 1) throw new Error(game + ' 참가권이 없어요! 마켓에서 참가권을 먼저 사 주세요 🎟️');
+  if (!E_isT(u) && (isRoul ? t.roul : t.box) < 1) throw new Error(game + ' 참가권이 없어요! 마켓에서 참가권을 먼저 사 주세요 🎟️');
   var list = isRoul ? db.roul.filter(function(r){ return E_str(r['상품명']); }) : db.box.filter(function(b){ return E_str(b['상품명']); });
   var cand = [];
   var wk = isRoul ? '확률' : '가중치';
@@ -192,6 +202,7 @@ function E_play(db, req, now, rand){
   for (var k = 0; k < cand.length; k++){ x -= wt(list[cand[k]]); if (x < 0){ idx = cand[k]; break; } }
   var row = list[idx];
   var pl = E_prizeLeft(db, row);
+  if (E_isT(u)) return { index: idx, demo: true, prize: { grade: E_str(row['등급']), name: E_str(row['상품명']), img: E_str(row['이미지']) } };   // 시연용: 저장 안 함
   if (!pl.free && !pl.item) { row['남은수량'] = E_num(row['남은수량']) - 1; E_mark(row,'남은수량'); }   // 물품과 연결된 상품은 물품 재고에서 빠짐
   var w = {'시간':now,'이름':name,'게임':game,'등급':E_str(row['등급']),'상품명':E_str(row['상품명']),'이미지':E_str(row['이미지']),'학생코드':E_key(u)};
   db.wins.push(w); (db.newWins = db.newWins || []).push(w);
@@ -246,6 +257,7 @@ function E_letter(db, req, now){
   if (Array.from(text).length < 10) throw new Error('편지를 조금만 더 길게 써 줄래? (10글자 이상) ✏️');
   if (Array.from(text).length > 600) throw new Error('편지가 너무 길어요! 600글자까지만 써 줘.');
   if (E_bad(text + ' ' + writer + ' ' + teacher, E_bannedList(db))) throw new Error('고운 말로 다시 써 줄래? 🙏');
+  if (E_isT(u)) return { reward: LETTER_POINTS, writer: writer, teacher: teacher, demo: true };   // 시연용: 저장 안 함
   var sent = db.letters.filter(function(l){ return E_isMe(l,u); }).length;
   var reward = sent < LETTER_MAX ? LETTER_POINTS : 0;
   if (reward) { u['포인트'] = E_num(u['포인트']) + reward; E_mark(u,'포인트'); }
@@ -258,6 +270,7 @@ function E_comment(db, req, now){
   if (Array.from(text).length < 2) throw new Error('댓글을 써 줘!');
   if (Array.from(text).length > 100) throw new Error('댓글은 100글자까지만 쓸 수 있어요!');
   var mine = db.comments.filter(function(c){ return E_isMe(c,u) && E_str(c['상태']) !== '자동삭제'; }).length;
+  if (E_isT(u)) return E_bad(text, E_bannedList(db)) ? { bad: true, msg: '나쁜 말이 있어서 댓글이 바로 지워졌어요 🧹 고운 말로 다시 써 줘!' } : { bad: false, reward: COMMENT_POINTS, demo: true };   // 시연용: 저장 안 함
   var bad = E_bad(text, E_bannedList(db));
   if (!bad && mine >= COMMENT_MAX) throw new Error('댓글은 한 사람당 ' + COMMENT_MAX + '개까지 쓸 수 있어요!');
   var reward = (!bad && mine === 0) ? COMMENT_POINTS : 0;

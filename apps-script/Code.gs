@@ -107,9 +107,16 @@ function E_prizeLeft(db, row){
 function E_pw(v){ return E_str(v).replace(/\s/g,'').toUpperCase(); }
 function E_key(u){ return E_str(u['이름']) + '|' + E_pw(u['비밀번호']); }
 function E_isMe(row, u){ var c = E_str(row['학생코드']); return c ? c === E_key(u) : E_str(row['이름']) === E_str(u['이름']); }
+/* ---------- 선생님 시연용 계정: 포인트·참가권 무제한, 기록은 하나도 안 남아요 ---------- */
+var TEACHER = { name: 'DYB선생님', pw: 'DYB1004', points: 9999999 };
+function E_isT(u){ return !!(u && u._teacher); }
 function E_findUser(db, name, pw){
   name = E_str(name); pw = E_pw(pw);
   if (!name) throw new Error('이름을 적어 줘!');
+  if (name === TEACHER.name) {
+    if (pw !== E_pw(TEACHER.pw)) throw new Error('초대장 번호가 틀렸어요!');
+    return {'이름':TEACHER.name, '비밀번호':TEACHER.pw, '포인트':TEACHER.points, '학년':'선생님', '담임':'', _teacher:true};
+  }
   var same = db.users.filter(function(x){ return E_str(x['이름']) === name; });
   if (!same.length) throw new Error('명단에 없는 이름이에요. 선생님께 확인해 주세요!');
   var u = same.filter(function(x){ return E_pw(x['비밀번호']) === pw; })[0];
@@ -124,16 +131,17 @@ function E_used(db, u, game){
   return db.wins.filter(function(w){ return E_isMe(w,u) && E_str(w['게임'])===game && E_str(w['상품명'])!==ROUL_AGAIN; }).length;
 }
 function E_tickets(db, u){
+  if (E_isT(u)) return { box: 999, roul: 999 };
   return { box: E_bought(db,u,'ticket_box') - E_used(db,u,'랜덤박스'),
            roul: E_bought(db,u,'ticket_roul') - E_used(db,u,'룰렛') };
 }
 function E_state(db, u){
   var name = E_str(u['이름']);
   return {
-    user: { name: name, points: E_num(u['포인트']), tickets: E_tickets(db,u), grade: E_str(u['학년']), teacher: E_str(u['담임']) },
+    user: { name: name, demo: E_isT(u), points: E_num(u['포인트']), tickets: E_tickets(db,u), grade: E_str(u['학년']), teacher: E_str(u['담임']) },
     items: db.items.filter(function(i){ return E_str(i['ID']) !== '' && !E_hidden(i); }).map(function(i){ var id=E_str(i['ID']), st=E_stock(db,i); return { off: !E_onSale(i), prep: E_num(i['가격']) <= 0,
       id:id, cat:E_str(i['카테고리']), name:E_str(i['이름']), price:E_num(i['가격']), stock:st.day, base:st.base,
-      limit:E_limit(i), img:E_str(i['이미지']), desc:E_str(i['설명']), mine:E_bought(db,u,id) }; }),
+      limit:E_isT(u) ? 999 : E_limit(i), img:E_str(i['이미지']), desc:E_str(i['설명']), mine:E_isT(u) ? 0 : E_bought(db,u,id) }; }),
     box: db.box.filter(function(b){ return E_str(b['상품명']); }).map(function(b){ var p = E_prizeLeft(db, b); return {grade:E_str(b['등급']), name:E_str(b['상품명']), img:E_str(b['이미지']), left:p.left, init:p.init}; }),
     roul: db.roul.filter(function(r){ return E_str(r['상품명']); }).map(function(r){ return {name:E_str(r['표시']) || E_str(r['상품명']), full:E_str(r['상품명']), img:E_str(r['이미지']), left:E_prizeLeft(db, r).left}; }),
     wins: (function(){ var m = function(w){ return {t:E_str(w['시간']), who:E_who(db,w), nm:E_mask(w['이름']), g:E_gradeOf(db,w), game:E_str(w['게임']), grade:E_str(w['등급']), prize:E_str(w['상품명']), img:E_str(w['이미지'])}; };
@@ -157,6 +165,7 @@ function E_order(db, req, now){
   cart.forEach(function(c){
     var it = db.items.filter(function(i){ return E_str(i['ID']) === E_str(c.id) && E_onSale(i); })[0];
     if (!it) throw new Error('지금 팔지 않는 물건이 장바구니에 있어요.');
+    if (E_isT(u)) { var tq = Math.max(1, Math.floor(E_num(c.qty))); total += E_num(it['가격']) * tq; lines.push({it:it, q:tq}); return; }
     if (E_num(it['가격']) <= 0) throw new Error(E_str(it['이름']) + '은(는) 아직 판매 준비 중이에요!');
     var q = Math.floor(E_num(c.qty)), stock = E_stock(db,it).day, lim = E_limit(it);
     if (stock < q) throw new Error(stock <= 0 ? E_str(it['이름']) + '은(는) 오늘 다 팔렸어요!' : E_str(it['이름']) + ' 수량이 부족해요! 조금만 줄여 주세요.');
@@ -165,6 +174,7 @@ function E_order(db, req, now){
     if (E_bought(db,u,E_str(it['ID'])) + inCart[E_str(it['ID'])] > lim) throw new Error(E_str(it['이름']) + '은(는) 한 사람당 ' + lim + '개까지만 살 수 있어요!');
     total += E_num(it['가격']) * q; lines.push({it:it, q:q});
   });
+  if (E_isT(u)) return { orderNo: 'DEMO', total: total, demo: true, lines: lines.map(function(l){ return {name:E_str(l.it['이름']), qty:l.q, img:E_str(l.it['이미지'])}; }) };   // 시연용: 저장 안 함
   if (total > E_num(u['포인트'])) throw new Error('포인트가 부족해요! (필요 ' + total.toLocaleString() + ' / 내 포인트 ' + E_num(u['포인트']).toLocaleString() + ')');
   var no = 'D' + String(Date.now()).slice(-6) + Math.floor(Math.random()*90+10);
   u['포인트'] = E_num(u['포인트']) - total; E_mark(u,'포인트');
@@ -178,7 +188,7 @@ function E_play(db, req, now, rand){
   var u = E_findUser(db, req.name, req.pw), name = E_str(u['이름']);
   var isRoul = req.game === 'roul', game = isRoul ? '룰렛' : '랜덤박스';
   var t = E_tickets(db, u);
-  if ((isRoul ? t.roul : t.box) < 1) throw new Error(game + ' 참가권이 없어요! 마켓에서 참가권을 먼저 사 주세요 🎟️');
+  if (!E_isT(u) && (isRoul ? t.roul : t.box) < 1) throw new Error(game + ' 참가권이 없어요! 마켓에서 참가권을 먼저 사 주세요 🎟️');
   var list = isRoul ? db.roul.filter(function(r){ return E_str(r['상품명']); }) : db.box.filter(function(b){ return E_str(b['상품명']); });
   var cand = [];
   var wk = isRoul ? '확률' : '가중치';
@@ -192,6 +202,7 @@ function E_play(db, req, now, rand){
   for (var k = 0; k < cand.length; k++){ x -= wt(list[cand[k]]); if (x < 0){ idx = cand[k]; break; } }
   var row = list[idx];
   var pl = E_prizeLeft(db, row);
+  if (E_isT(u)) return { index: idx, demo: true, prize: { grade: E_str(row['등급']), name: E_str(row['상품명']), img: E_str(row['이미지']) } };   // 시연용: 저장 안 함
   if (!pl.free && !pl.item) { row['남은수량'] = E_num(row['남은수량']) - 1; E_mark(row,'남은수량'); }   // 물품과 연결된 상품은 물품 재고에서 빠짐
   var w = {'시간':now,'이름':name,'게임':game,'등급':E_str(row['등급']),'상품명':E_str(row['상품명']),'이미지':E_str(row['이미지']),'학생코드':E_key(u)};
   db.wins.push(w); (db.newWins = db.newWins || []).push(w);
@@ -246,6 +257,7 @@ function E_letter(db, req, now){
   if (Array.from(text).length < 10) throw new Error('편지를 조금만 더 길게 써 줄래? (10글자 이상) ✏️');
   if (Array.from(text).length > 600) throw new Error('편지가 너무 길어요! 600글자까지만 써 줘.');
   if (E_bad(text + ' ' + writer + ' ' + teacher, E_bannedList(db))) throw new Error('고운 말로 다시 써 줄래? 🙏');
+  if (E_isT(u)) return { reward: LETTER_POINTS, writer: writer, teacher: teacher, demo: true };   // 시연용: 저장 안 함
   var sent = db.letters.filter(function(l){ return E_isMe(l,u); }).length;
   var reward = sent < LETTER_MAX ? LETTER_POINTS : 0;
   if (reward) { u['포인트'] = E_num(u['포인트']) + reward; E_mark(u,'포인트'); }
@@ -258,6 +270,7 @@ function E_comment(db, req, now){
   if (Array.from(text).length < 2) throw new Error('댓글을 써 줘!');
   if (Array.from(text).length > 100) throw new Error('댓글은 100글자까지만 쓸 수 있어요!');
   var mine = db.comments.filter(function(c){ return E_isMe(c,u) && E_str(c['상태']) !== '자동삭제'; }).length;
+  if (E_isT(u)) return E_bad(text, E_bannedList(db)) ? { bad: true, msg: '나쁜 말이 있어서 댓글이 바로 지워졌어요 🧹 고운 말로 다시 써 줘!' } : { bad: false, reward: COMMENT_POINTS, demo: true };   // 시연용: 저장 안 함
   var bad = E_bad(text, E_bannedList(db));
   if (!bad && mine >= COMMENT_MAX) throw new Error('댓글은 한 사람당 ' + COMMENT_MAX + '개까지 쓸 수 있어요!');
   var reward = (!bad && mine === 0) ? COMMENT_POINTS : 0;
@@ -355,7 +368,7 @@ function loadUsers_(ss, db) {
     var c = function(n){ return h.indexOf(n); };
     if (c('학생 이름') < 0 || c('비밀번호') < 0 || c('남은 포인트') < 0) return;
     vals.slice(1).forEach(function(r, i){
-      var name = E_str(r[c('학생 이름')]), pw = E_pw(r[c('비밀번호')]); if (!name || !pw) return;
+      var name = E_str(r[c('학생 이름')]), pw = E_pw(r[c('비밀번호')]); if (!name || !pw || name === TEACHER.name) return;
       var g = E_str(r[c('학년')]) || (T.grades && T.grades.length === 1 ? T.grades[0] : '');
       db.users.push({'이름':name, '비밀번호':pw, '포인트':E_num(r[c('남은 포인트')]), '학년':g, '담임':E_str(r[c('담임 선생님')]), _r:i+2, _sh:sh, _pc:c('남은 포인트')+1});
     });
@@ -797,6 +810,7 @@ function 학생명단반영() {
       var out = [], gOut = [], changed = false;
       x.v.forEach(function(r){
         var grade = E_str(r[0]), name = E_str(r[2]), raw = r[3], remain = r[4], code = E_pw(r[5]), applied = r[7];
+        if (name === TEACHER.name) { out.push([r[4], r[5], r[6], r[7]]); gOut.push([r[0]]); return; }   // 선생님 시연 계정은 그대로
         var g2 = grade;
         if (!g2 && x.T.grades && x.T.grades.length === 1 && name) g2 = x.T.grades[0];
         var has = raw !== '' && raw !== null && !isNaN(Number(raw));
@@ -860,6 +874,7 @@ function onOpen() {
     .addItem('★ 볼펜·키링·사탕·전체면제권 적용', '볼펜키링적용')
     .addItem('★ 학생 명단 탭으로 바꾸기 (학생 탭 + 명단 탭 합치기)', '학생탭바꾸기')
     .addItem('★★ 이번 수정 한 번에 적용 (학생 명단·6등 연필·경품 재고)', '이번수정적용')
+    .addItem('🧹 마켓 초기화 (학생·주문·당첨·편지·댓글만 비우기)', '마켓초기화')
     .addSeparator()
     .addItem('💰 포인트 조사 탭 만들기', '포인트조사탭만들기')
     .addItem('💰 포인트 조사: 학년·담임 순 정렬', '포인트정렬_학년반')
@@ -1608,3 +1623,50 @@ function 포인트정렬_(col, asc) {
 function 포인트정렬_학년반() { 포인트정렬_('grade'); }
 function 포인트정렬_높은순() { 포인트정렬_('pt', false); }
 function 포인트정렬_낮은순() { 포인트정렬_('pt', true); }
+
+/* ====================== 실제 마켓 시작 전 초기화 ====================== */
+/**
+ * ★ 마켓 초기화 (학생 기록만): 예전 _백업_ 탭 삭제 → 지금 학생 기록을 '초기화전_' 탭에 한 번 백업 →
+ * 학생 명단·테스트 학생·주문·당첨기록·편지·댓글 비우기 → 경품 남은수량 되돌리기 → 재고 새로고침.
+ * [물품] [물품 구매] [랜덤박스]·[룰렛] 설정 [안내] [금지어] 는 그대로예요.
+ */
+function 마켓초기화() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    // 1) 예전 백업 탭 삭제
+    ss.getSheets().forEach(function(sh){ var n = sh.getName(); if (/_백업_/.test(n)) ss.deleteSheet(sh); });
+    // 2) 지금 기록 백업 (숨김)
+    var dataTabs = [TAB_NAMES.orders, TAB_NAMES.wins, TAB_NAMES.letters, TAB_NAMES.comments];
+    var userTabs = USER_TABS.map(function(T){ return T.tab; });
+    dataTabs.concat(userTabs).forEach(function(tn){
+      var sh = ss.getSheetByName(tn); if (!sh || sh.getLastRow() < 2 || ss.getSheetByName('초기화전_' + tn)) return;   // 두 번 실행해도 첫 백업은 지켜요
+      var cp = sh.copyTo(ss); cp.setName('초기화전_' + tn); cp.hideSheet();
+    });
+    // 3) 기록 탭 비우기 (제목 줄은 그대로)
+    dataTabs.forEach(function(tn){
+      var sh = ss.getSheetByName(tn); if (!sh || sh.getMaxRows() < 2) return;
+      sh.getRange(2, 1, sh.getMaxRows() - 1, Math.max(sh.getLastColumn(), 1)).clearContent();
+    });
+    // 4) 학생 명단 탭 비우기 (A~H만, 오른쪽 통계 칸은 그대로) + 테스트 학생 탭엔 선생님 시연 계정 안내만
+    USER_TABS.forEach(function(T){
+      var sh = ss.getSheetByName(T.tab); if (!sh || sh.getMaxRows() < 2) return;
+      sh.getRange(2, 1, sh.getMaxRows() - 1, U_HDR.length).clearContent();
+      if (T.test) sh.getRange(2, 1, 1, 7).setValues([['선생님', '', TEACHER.name, '', '무제한', TEACHER.pw, '시연용 · 기록 안 남음']]);
+    });
+    // 5) 물품과 연결 안 된 경품(배민 등) 남은수량 = 처음수량
+    var bx = ss.getSheetByName(TAB_NAMES.box);
+    if (bx && bx.getLastRow() > 1) {
+      var h = bx.getRange(1,1,1,bx.getLastColumn()).getValues()[0].map(function(x){ return String(x).trim(); });
+      var lc = h.indexOf('남은수량'), ic = h.indexOf('처음수량');
+      if (lc >= 0 && ic >= 0) {
+        var n = bx.getLastRow() - 1, v = bx.getRange(2,1,n,h.length).getValues();
+        bx.getRange(2, lc+1, n, 1).setValues(v.map(function(r){ return [String(r[ic]).trim() === '' ? r[lc] : r[ic]]; }));
+      }
+    }
+    try { PropertiesService.getScriptProperties().deleteProperty('stockDay'); } catch (x) {}
+  } finally { lock.releaseLock(); }
+  재고반영();   // 현재고·당일재고·경품(물품 연결) 수량 새로고침
+  SpreadsheetApp.flush();
+  try { ss.toast('학생 기록을 모두 비웠어요. 이제 학생 명단 탭에 진짜 학생을 넣어 주세요! (지운 기록은 숨김 탭 초기화전_… 에 있어요)', '✅ 마켓 초기화 완료', 10); } catch (x) {}
+}
