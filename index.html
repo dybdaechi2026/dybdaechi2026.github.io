@@ -912,6 +912,9 @@ function fitRules(){
 document.fonts&&document.fonts.ready.then(()=>fitRules());
 window.addEventListener('resize',()=>fitRules());
 document.querySelectorAll('.rule .mascot').forEach(m=>m.addEventListener('load',fitRules));
+// 화면이 보이거나 크기가 바뀔 때마다 다시 맞춤 (로그인 전엔 숨어 있어서 크기가 0이라)
+if(window.ResizeObserver){ let busy=false; const ro=new ResizeObserver(()=>{ if(busy) return; busy=true; requestAnimationFrame(()=>{ fitRules(); requestAnimationFrame(()=>{busy=false;}); }); });
+  document.querySelectorAll('.rule, .rule .mascot').forEach(e=>ro.observe(e)); }
 function cardHTML(it){
   const prep=!it.off&&it.prep, q=cart[it.id]||0, max=maxAddable(it), sold=!prep&&(it.off||it.stock<=0), hot=!sold&&!prep&&(S.popular||[]).some(p=>p.id===it.id);
   const limTxt=it.limit>0?`<span class="limit-badge">${it.mine>=it.limit?'구매 완료 ✓':`1인 ${it.limit}개${it.limit>1?` · ${it.mine}/${it.limit}`:''}`}</span>`:'';
