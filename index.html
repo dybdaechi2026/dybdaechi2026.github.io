@@ -173,7 +173,8 @@ section.view.on{display:block}
 .rule:nth-child(2){background:#eefbf2}
 .rule h3{font-size:29px;color:var(--deep)}.rule:nth-child(2) h3{color:var(--green)}
 .rule h3 small{font-size:16px;color:#9a7a6a;margin-left:6px}
-.rule ol{padding-left:24px;font-size:21px;line-height:1.5;padding-right:118px}
+.rule ol{padding-left:24px;font-size:21px;line-height:1.5;padding-right:0}
+.rule .r-sp{float:right;width:0}.rule .r-hole{float:right;clear:right}
 .rule ol em{font-style:normal;color:var(--deep)}
 .rule .mascot{position:absolute;right:8px;bottom:8px;width:110px}
 .rule .note{font-size:16px;color:#7a9a6a;display:block}
@@ -414,7 +415,7 @@ section.view.on{display:block}
   .chip{font-size:15px;padding:2px 8px 0}.chip b{font-size:18px}.wallet .sp{display:none}
   .preview-badge{font-size:13px}.btn.small{font-size:15px;padding:4px 10px 2px}
   .tabs-in{gap:6px}.tab{font-size:16px;padding:5px 2px 3px;border-radius:16px}.tab img{width:30px;height:30px;margin-top:-10px}
-  .rule ol{font-size:18px;padding-right:62px}.rule .mascot{width:62px}.rule h3{font-size:24px}
+  .rule ol{font-size:18px;padding-right:0}.rule .mascot{width:62px}.rule h3{font-size:24px}
   .intro-logo{height:124px;top:62px;padding:10px 12px 6px}.intro-logo .holly{width:54px}.intro-logo .hl{left:-18px}.intro-logo .hr{right:-18px}.sign{top:232px}.fields input{width:min(260px,70vw)}.hint{font-size:13px}
   .cart-fab{font-size:19px;padding:4px 12px 2px 6px}.cart-fab img{width:42px;height:42px}
 }
@@ -873,7 +874,7 @@ function renderShop(){
       <div class="ribbon-title"><h3>${esc(m.t)}</h3><p>${esc(m.d)}</p><div class="bubble"><svg aria-hidden="true"></svg><span>${esc(m.say)}</span></div></div></div>
       <div class="grid ${(c==='참가권'||c==='쿠폰'||list.length===3)?'tk3':''}">${list.map(cardHTML).join('')}</div></div>`;
   }).join('');
-  requestAnimationFrame(fitBubbles);
+  requestAnimationFrame(()=>{fitBubbles();fitRules();});
 }
 /* 말풍선: 몸통+꼬리를 한 덩어리 SVG로 (글자 길이에 맞춰 그림) */
 function fitBubbles(){
@@ -887,6 +888,29 @@ function fitBubbles(){
   });
 }
 document.fonts&&document.fonts.ready.then(()=>fitBubbles());
+/* Notice·Promise: 글자는 오른쪽 끝까지, 캐릭터 자리만 비우기 */
+function fitRules(){
+  const rs=[...document.querySelectorAll('.rule')].map(r=>{
+    const ol=r.querySelector('ol'), m=r.querySelector('.mascot'); if(!ol||!m||!m.offsetHeight) return null;
+    let sp=ol.querySelector('.r-sp'), hole=ol.querySelector('.r-hole');
+    if(!sp){ hole=document.createElement('div'); hole.className='r-hole'; sp=document.createElement('div'); sp.className='r-sp'; ol.prepend(hole); ol.prepend(sp); }
+    hole.style.width=(m.offsetWidth+12)+'px'; sp.style.height='0px'; hole.style.height='0px';
+    return {r,ol,m,sp,hole};
+  }).filter(Boolean);
+  // 캐릭터가 차지하는 자리만큼만 비워요 (비운 자리가 카드를 키우지 않게, 카드 안쪽 끝까지만)
+  for(let k=0;k<8;k++){
+    let moved=false;
+    rs.forEach(x=>{
+      const olTop=x.ol.getBoundingClientRect().top, rb=x.r.getBoundingClientRect().bottom-parseFloat(getComputedStyle(x.r).paddingBottom)-3;
+      const sp=Math.max(0,Math.round(x.m.getBoundingClientRect().top-olTop-8)), hh=Math.max(0,Math.round(rb-olTop-sp));
+      if(Math.abs(parseFloat(x.sp.style.height)-sp)>1||Math.abs(parseFloat(x.hole.style.height)-hh)>1){ x.sp.style.height=sp+'px'; x.hole.style.height=hh+'px'; moved=true; }
+    });
+    if(!moved) break;
+  }
+}
+document.fonts&&document.fonts.ready.then(()=>fitRules());
+window.addEventListener('resize',()=>fitRules());
+document.querySelectorAll('.rule .mascot').forEach(m=>m.addEventListener('load',fitRules));
 function cardHTML(it){
   const prep=!it.off&&it.prep, q=cart[it.id]||0, max=maxAddable(it), sold=!prep&&(it.off||it.stock<=0), hot=!sold&&!prep&&(S.popular||[]).some(p=>p.id===it.id);
   const limTxt=it.limit>0?`<span class="limit-badge">${it.mine>=it.limit?'구매 완료 ✓':`1인 ${it.limit}개${it.limit>1?` · ${it.mine}/${it.limit}`:''}`}</span>`:'';
