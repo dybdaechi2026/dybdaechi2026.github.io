@@ -35,7 +35,7 @@ var SEED = {
     ['cp_all','쿠폰','전체 숙제 면제권',15000,100,1,'cp_all','Y',''],
     ['snack_b','간식','이브의 랜덤 짭짤 과자',1500,100,'','snack_b','Y','이브가 고른 짭짤한 과자 중 하나를 랜덤으로 받아요!'],
     ['snack_c','간식','와비의 랜덤 달콤 과자',1500,100,'','snack_c','Y','와비가 고른 달콤한 과자 중 하나를 랜덤으로 받아요!'],
-    ['snack_a','간식','디비의 랜덤 젤리',500,100,'','snack_a','Y','디비가 고른 사탕 또는 젤리 중 하나를 랜덤으로 받아요!'],
+    ['snack_a','간식','디비의 랜덤 젤리',500,100,'','snack_a','Y','디비가 고른 젤리 중 하나를 랜덤으로 받아요!'],
     ['charpen','문구','크리스마스 4색 볼펜',5000,100,'','charpen','Y',''],
     ['pencil_rand','문구','꼬미의 랜덤 연필',3000,100,'','pencil_rand','Y','꼬미가 고른 크리스마스 연필 or DYB 연필 중 하나를 랜덤으로 받아요!'],
     ['highlighter','문구','형광펜',3000,100,'','highlighter','Y',''],
@@ -67,7 +67,7 @@ var SEED = {
   // 칸, 표시(룰렛 글자), 상품명(시트·당첨 기록), 이미지(비우면 글자만 + 작은 칸), 확률(%), 남은수량
   roul: [
     [1,'랜덤 연필','꼬미의 랜덤 연필','pencil_rand',10,100],
-    [2,'랜덤 사탕','디비의 랜덤 젤리','snack_a',10,100],
+    [2,'랜덤 젤리','디비의 랜덤 젤리','snack_a',10,100],
     [3,'랜덤 달콤과자','와비의 랜덤 달콤 과자','snack_c',10,100],
     [4,'구두 면제권','구두 면제권','cp_oral',10,100],
     [5,'재시험 면제권','재시험 면제권','cp_retest',10,100],
@@ -484,6 +484,25 @@ function migrate_(ss) {
     var v = t.getRange(2, col+1, t.getLastRow()-1, 1).getValues();
     v.forEach(function(r, i){ var id = OLDNM[String(r[0]).trim()]; if (id) t.getRange(i+2, col+1).setValue(NEWNM[id]); });
   });
+  // 2-4) 룰렛 표시 '랜덤 사탕' → '랜덤 젤리', 물품 1인최대는 모두 1 (사이트도 1개만 팔아요)
+  (function(){
+    var t = ss.getSheetByName(TAB_NAMES.roul);
+    if (t && t.getLastRow() > 1) {
+      var th = t.getRange(1,1,1,t.getLastColumn()).getValues()[0].map(function(x){ return String(x).trim(); });
+      var dc = th.indexOf('표시');
+      if (dc >= 0) t.getRange(2, dc+1, t.getLastRow()-1, 1).getValues().forEach(function(r, i){ if (String(r[0]).trim() === '랜덤 사탕') t.getRange(i+2, dc+1).setValue('랜덤 젤리'); });
+    }
+    var it = ss.getSheetByName(TAB_NAMES.items);
+    if (it && it.getLastRow() > 1) {
+      var ih = it.getRange(1,1,1,it.getLastColumn()).getValues()[0].map(function(x){ return String(x).trim(); });
+      var lc = ih.indexOf('1인최대'), idc = ih.indexOf('ID');
+      if (lc >= 0 && idc >= 0) {
+        var n = it.getLastRow()-1, ids = it.getRange(2, idc+1, n, 1).getValues(), cur = it.getRange(2, lc+1, n, 1).getValues();
+        var out = ids.map(function(r, i){ return [String(r[0]).trim() ? 1 : cur[i][0]]; });
+        if (out.some(function(r, i){ return String(r[0]) !== String(cur[i][0]); })) it.getRange(2, lc+1, n, 1).setValues(out);
+      }
+    }
+  })();
   // 2-3) 랜덤박스 6등: 랜덤 필기구 → 크리스마스 연필
   (function(){
     var t = ss.getSheetByName(TAB_NAMES.box); if (!t || t.getLastRow() < 2) return;
@@ -499,7 +518,7 @@ function migrate_(ss) {
     var th = t.getRange(1,1,1,t.getLastColumn()).getValues()[0].map(function(x){ return String(x).trim(); });
     var dc = th.indexOf('설명'); if (dc < 0) return;
     t.getRange(2, dc+1, t.getLastRow()-1, 1).getValues().forEach(function(r, i){
-      var d = String(r[0]); if (/짱구/.test(d)) t.getRange(i+2, dc+1).setValue(d.replace(/\s*or 짱구/g, '').replace(/짱구\s*or\s*/g, ''));
+      var d = String(r[0]), d2 = d.replace(/\s*or 짱구/g, '').replace(/짱구\s*or\s*/g, '').replace('사탕 또는 젤리 중 하나를', '젤리 중 하나를'); if (d2 !== d) t.getRange(i+2, dc+1).setValue(d2);
     });
   })();
   // 3) 룰렛 칸의 떡볶이 → 감자알칩
@@ -522,6 +541,24 @@ function writeStock_(db) {
     if (E_num(i['현재고']) !== st.cur || E_str(i['현재고']) === '') { sh.getRange(i._r, cc).setValue(st.cur); i['현재고'] = st.cur; }
     if (E_num(i['당일재고']) !== st.day || E_str(i['당일재고']) === '') { sh.getRange(i._r, dc).setValue(st.day); i['당일재고'] = st.day; }
   });
+  // 랜덤박스·룰렛: 물품과 이름이 같은 경품은 남은수량 = 그 물품의 남은 재고
+  ['box','roul'].forEach(function(k){
+    var h2 = db._hdr[k], s2 = db._sh[k]; if (!h2 || !s2) return;
+    var lc = h2.indexOf('남은수량') + 1, ic = h2.indexOf('처음수량') + 1; if (!lc) return;
+    db[k].forEach(function(r){
+      var it = E_prizeItem(db, r); if (!it) return;
+      var st = E_stock(db, it), init = Math.max(E_num(it['초기재고']), st.cur);
+      if (E_num(r['남은수량']) !== st.cur || E_str(r['남은수량']) === '') { s2.getRange(r._r, lc).setValue(st.cur); r['남은수량'] = st.cur; }
+      if (ic && (E_num(r['처음수량']) !== init || E_str(r['처음수량']) === '')) { s2.getRange(r._r, ic).setValue(init); r['처음수량'] = init; }
+    });
+  });
+}
+/** ★ 이번 수정 한 번에 적용: 탭 구조·이름 변경 → 학생 명단 반영 → 재고(경품 포함) 새로고침 */
+function 이번수정적용() {
+  setup();
+  학생명단반영();
+  재고반영();
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('학생 명단 탭 · 랜덤박스 6등 · 경품 재고까지 모두 적용했어요!', '✅ 완료', 8); } catch (x) {}
 }
 /** 메뉴/편집 시 재고 다시 계산 */
 function 재고반영() { var db = loadDB_(); writeStock_(db); SpreadsheetApp.flush(); }
@@ -822,6 +859,7 @@ function onOpen() {
     .addItem('★ 랜덤박스 1~8등 새 구성 적용', '랜덤박스8등적용')
     .addItem('★ 볼펜·키링·사탕·전체면제권 적용', '볼펜키링적용')
     .addItem('★ 학생 명단 탭으로 바꾸기 (학생 탭 + 명단 탭 합치기)', '학생탭바꾸기')
+    .addItem('★★ 이번 수정 한 번에 적용 (학생 명단·6등 연필·경품 재고)', '이번수정적용')
     .addSeparator()
     .addItem('💰 포인트 조사 탭 만들기', '포인트조사탭만들기')
     .addItem('💰 포인트 조사: 학년·담임 순 정렬', '포인트정렬_학년반')
