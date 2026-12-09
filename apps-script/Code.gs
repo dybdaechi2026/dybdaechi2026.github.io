@@ -321,6 +321,7 @@ function setup() {
   var seedFor = { items: E_seedItems(), users: SEED.users, orders: [], box: SEED.box, roul: SEED.roul, wins: [], letters: [], comments: [], banned: [] };
   var colors = { items:'#e5403a', users:'#1f7a4d', orders:'#b50005', box:'#ffc83d', roul:'#2fa36b', wins:'#7cc8ff', letters:'#ff8fab', comments:'#9575cd', banned:'#616161' };
   Object.keys(TAB_NAMES).forEach(function(k){
+    if (k === 'items') return;   // 물품은 [물품 구매] 탭에서 관리해요
     var sh = ss.getSheetByName(TAB_NAMES[k]) || ss.insertSheet(TAB_NAMES[k]);
     if (sh.getLastRow() > 0) { if (k === 'items') migrateStock_(sh); if (k === 'letters' || k === 'items' || k === 'orders' || k === 'wins') reorderCols_(sh, HEADERS[k]); ensureCols_(sh, HEADERS[k]); return; }
     var h = HEADERS[k];
@@ -333,6 +334,7 @@ function setup() {
   });
   setupUserTabs_();
   migrate_(ss);
+  if (!mkIsNew_(ss.getSheetByName(BUY_TAB))) 물품통합_();   // [물품] + [물품 구매] → [물품 구매] 하나로 (한 번만)
   var first = ss.getSheetByName('시트1') || ss.getSheetByName('Sheet1');
   if (first && first.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(first);
   SpreadsheetApp.getUi && SpreadsheetApp.flush();
@@ -341,6 +343,7 @@ function setup() {
 function loadDB_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), db = { _sh:{}, _hdr:{}, newOrders:[], newWins:[], today: Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM/dd') };
   Object.keys(TAB_NAMES).forEach(function(k){
+    if (k === 'items') return;
     var sh = ss.getSheetByName(TAB_NAMES[k]);
     if (!sh) { setup(); sh = ss.getSheetByName(TAB_NAMES[k]); }
     if (!sh) throw new Error('"' + TAB_NAMES[k] + '" 탭이 없어요. setup을 먼저 실행해 주세요.');
@@ -350,8 +353,9 @@ function loadDB_() {
       var o = { _r: i + 2 }; h.forEach(function(name, j){ var v = r[j]; o[name] = (v instanceof Date) ? Utilities.formatDate(v, 'Asia/Seoul', 'MM/dd HH:mm:ss') : v; }); return o;
     }).filter(function(o){ return h.some(function(name){ return name !== '지급완료' && o[name] !== '' && o[name] !== null; }); });
   });
+  loadItems_(ss, db);
   loadUsers_(ss, db);
-  try { db.pools = loadPools_(ss); } catch (x) { db.pools = {}; }
+  try { db.pools = mkPools_(ss) || loadPools_(ss); } catch (x) { db.pools = {}; }
   // 랜덤박스 '처음수량'이 비어 있으면 지금 남은수량으로 채워요 (재고 퍼센트 계산용)
   db.box.forEach(function(b){ if (E_str(b['처음수량']) === '' && E_str(b['상품명'])) { b['처음수량'] = E_num(b['남은수량']); var c = db._hdr.box.indexOf('처음수량') + 1; if (c > 0) db._sh.box.getRange(b._r, c).setValue(b['처음수량']); } });
   return db;
@@ -546,6 +550,11 @@ function migrate_(ss) {
 
 /** 물품 탭의 현재고·당일재고 칸을 계산해서 채워요 (바뀐 칸만 씀). */
 function writeStock_(db) {
+  if (db._itemsNew) mkWriteStock_(db); else writeOldStock_(db);
+  syncPrizeStock_(db);
+}
+function writeOldStock_(db) {
+  if (!db._sh.items || !db._hdr.items) return;
   var h = db._hdr.items, sh = db._sh.items, cc = h.indexOf('현재고') + 1, dc = h.indexOf('당일재고') + 1;
   if (!cc || !dc) return;
   db.items.forEach(function(i){
@@ -554,6 +563,8 @@ function writeStock_(db) {
     if (E_num(i['현재고']) !== st.cur || E_str(i['현재고']) === '') { sh.getRange(i._r, cc).setValue(st.cur); i['현재고'] = st.cur; }
     if (E_num(i['당일재고']) !== st.day || E_str(i['당일재고']) === '') { sh.getRange(i._r, dc).setValue(st.day); i['당일재고'] = st.day; }
   });
+}
+function syncPrizeStock_(db) {
   // 랜덤박스·룰렛: 물품과 이름이 같은 경품은 남은수량 = 그 물품의 남은 재고
   ['box','roul'].forEach(function(k){
     var h2 = db._hdr[k], s2 = db._sh[k]; if (!h2 || !s2) return;
@@ -568,10 +579,12 @@ function writeStock_(db) {
 }
 /** ★ 이번 수정 한 번에 적용: 탭 구조·이름 변경 → 학생 명단 반영 → 재고(경품 포함) 새로고침 */
 function 이번수정적용() {
-  setup();
+  setup();          // 학생 명단 탭 · 이름 변경 · [물품]+[물품 구매] 합치기
   학생명단반영();
-  재고반영();
-  try { SpreadsheetApp.getActiveSpreadsheet().toast('학생 명단 탭 · 랜덤박스 6등 · 경품 재고까지 모두 적용했어요!', '✅ 완료', 8); } catch (x) {}
+  물품구매시트();    // 물품 구매 탭 서식 + 재고
+  안내탭_();
+  탭순서정리_();
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('물품 구매 탭 합치기 · 학생 명단 · 탭 순서까지 모두 적용했어요!', '✅ 완료', 8); } catch (x) {}
 }
 /** 메뉴/편집 시 재고 다시 계산 */
 function 재고반영() { var db = loadDB_(); writeStock_(db); SpreadsheetApp.flush(); }
@@ -853,8 +866,7 @@ function onEditSync(e) {
     var sh = e && e.range && e.range.getSheet(); if (!sh) return;
     var isUser = USER_TABS.some(function(T){ return T.tab === sh.getName(); });
     if (isUser && e.range.getColumn() <= U_IN) 학생명단반영();
-    if (sh.getName() === TAB_NAMES.items) 재고반영();
-    if (sh.getName() === BUY_TAB) 초기재고반영();
+    if (sh.getName() === BUY_TAB && e.range.getRow() >= MK_FIRST) 재고반영();
   } catch (x) {}
 }
 
@@ -863,17 +875,8 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('🎄 마켓 관리')
     .addItem('학생 명단 반영하기 (비밀번호·남은 포인트 새로고침)', '학생명단반영')
     .addItem('재고 다시 계산하기', '재고반영')
-    .addItem('물품 구매 → 물품 초기재고 가져오기', '초기재고반영')
-    .addItem('물품 구매 목록 정리 (새 이름으로)', '물품구매목록정리')
-    .addItem('물품 구매 탭 만들기/정리하기', '물품구매시트')
-    .addItem('★ 새 물품 목록 적용 (물품·물품 구매·경품)', '새물품목록적용')
-    .addItem('★ 룰렛·랜덤박스 새 구성 적용', '룰렛박스새구성적용')
-    .addItem('★ 랜덤박스 7등 캔디 추가', '랜덤박스캔디추가')
-    .addItem('★ 랜덤 연필·지우개 이름 바꾸기', '연필지우개이름변경')
-    .addItem('★ 랜덤박스 1~8등 새 구성 적용', '랜덤박스8등적용')
-    .addItem('★ 볼펜·키링·사탕·전체면제권 적용', '볼펜키링적용')
-    .addItem('★ 학생 명단 탭으로 바꾸기 (학생 탭 + 명단 탭 합치기)', '학생탭바꾸기')
-    .addItem('★★ 이번 수정 한 번에 적용 (학생 명단·6등 연필·경품 재고)', '이번수정적용')
+    .addItem('물품 구매 탭 서식 다시 정리하기', '물품구매시트')
+    .addItem('★★ 이번 수정 한 번에 적용 (물품 구매 합치기·학생 명단·탭 순서)', '이번수정적용')
     .addItem('🧹 마켓 초기화 (학생·주문·당첨·편지·댓글만 비우기)', '마켓초기화')
     .addSeparator()
     .addItem('💰 포인트 조사 탭 만들기', '포인트조사탭만들기')
@@ -939,6 +942,7 @@ function 꾸미기() {
   var money = '#,##0"원"', count = '#,##0"개"';
 
   Object.keys(TAB_NAMES).forEach(function(k){
+    if (k === 'items') return;
     var sh = ss.getSheetByName(TAB_NAMES[k]); if (!sh) return;
     var h = sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0].map(function(x){ return String(x).trim(); });
     var n = h.length, rows = Math.max(sh.getMaxRows()-1, 1), t = THEME[k] || {head:'#757575',band:'#f5f5f5',tab:'#757575'};
@@ -1029,39 +1033,44 @@ function 꾸미기() {
     head.protect().setDescription('제목줄').setWarningOnly(true);
   });
 
-  // 안내 tab
+  try { 물품구매시트(); } catch (x) {}
+  안내탭_();
+  탭순서정리_();
+}
+
+/** [안내] 탭 내용 */
+function 안내탭_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
   var g = ss.getSheetByName('안내') || ss.insertSheet('안내', 0);
   g.clear(); g.setTabColor('#ffc83d'); g.setHiddenGridlines(true);
   var lines = [
     ['🎄 DYB 크리스마스 마켓 관리 시트'],[''],
-    ['📦 물품','초기재고·당일판매수량·가격·1인최대·판매(Y/N)는 직접 입력해요. 현재고·당일재고(회색 제목)는 자동으로 계산돼요. 사이트에는 당일재고로 남은 정도가 문구로 보여요.'],
-    ['','예) 초기재고 30, 당일판매수량 10 → 오늘은 10개까지만 팔려요. 당일판매수량을 비우면 남은 수량을 모두 팔아요. 날짜가 바뀌면 당일재고가 자동으로 다시 채워져요.'],
+    ['🛒 물품 구매','물품은 이 탭 하나로 관리해요. 주황 칸 = 산 물건(가격·구매량·링크), 파랑 칸 = 사이트 판매 정보(판매 가격·판매 여부·이미지·설명), 회색 칸 = 자동(판매됨·현 재고·추가 구매).'],
+    ['','[사이트 상품]이 같은 줄은 사이트에서 1개 상품으로 묶여요 (예: 하리보·새콤짱 → 디비의 랜덤 젤리). 판매 정보는 묶음 첫 줄에만 적어요. 사이트 재고 = 판매 수량 합계 (비우면 구매량). 판매 여부: 판매 / 숨김 / 경품.'],
     ['🧒 학생 명단','[학생 명단 [4-5학년]] [학생 명단 [6학년]] 탭에 학년·담임 선생님·학생 이름·초기 포인트만 넣으면 비밀번호(DYB+숫자 5자리)와 남은 포인트가 자동으로 채워져요. 줄을 삭제하면 그 학생은 입장할 수 없어요.'],
     ['','초기 포인트는 최대 25,000까지 쓸 수 있고, 넘는 부분은 [추가 포인트]에 표시만 돼요. 숫자를 나중에 올리면 그만큼 추가 지급돼요. 정렬은 제목줄의 ▼(필터)에서! 오른쪽 위에 총 학생·참여·미참여 수가 나와요.'],
-    ['🧪 테스트 학생','숨김 탭이에요. 연습용 계정(비밀번호 1234 등)이 들어 있어요. 집계에는 안 들어가요.'],
+    ['👩‍🏫 시연 계정','DYB선생님 / DYB1004 : 포인트·참가권 무제한, 주문·당첨·편지·댓글 기록이 하나도 안 남아요. 학생들에게 보여 줄 때 쓰세요.'],
     ['🧾 주문','사이트에서 주문하면 자동으로 쌓여요. 학생이 보여주는 주문번호로 찾고(Ctrl+F), 물건을 준 뒤 맨 앞 [지급완료] 칸을 체크하면 그 줄이 회색이 돼요.'],
-    ['🎁 랜덤박스','가중치 = 확률(%). [물품] 탭에 같은 이름이 있는 상품은 그 물품의 남은 재고만큼 나와요 (남은수량 칸은 안 써요). 물품에 없는 상품(배민·크리스마스 연필 등)만 남은수량 칸을 써요.'],
+    ['🎁 랜덤박스','가중치 = 확률(%). [물품 구매]의 사이트 상품과 이름이 같은 경품은 그 재고에서 나가요 (남은수량 자동). 이름이 다른 경품(크리스마스 연필 등)만 남은수량 칸을 직접 써요.'],
     ['🎡 룰렛','칸을 추가·삭제하면 룰렛 칸 수가 자동으로 바뀌어요. 상품 재고는 랜덤박스와 같은 방식이에요 (꽝·한번 더는 무제한).'],
     ['🏆 당첨기록','룰렛·랜덤박스 결과가 자동으로 쌓여요. 상품을 준 뒤 맨 앞 [지급완료] 칸을 체크하세요.'],
     ['💌 편지 / 💬 댓글','편지는 [선생님 / 학생 이름 / 내용] 순서예요. 선생님 칸 ▼ 필터로 내 학생 편지만 볼 수 있어요. 댓글 상태 칸에 "숨김"을 쓰면 사이트에서 사라져요.'],
     ['🚫 금지어','여기에 단어를 추가하면 그 단어가 든 댓글·편지가 막혀요. (기본 비속어 필터는 이미 켜져 있어요)'],[''],
-    ['⚠️ 주의','탭 이름과 1행 제목은 바꾸지 마세요. 물품 ID와 학생 이름도 행사 중에는 바꾸지 마세요.'],
-    ['⚠️ 주의','주문·당첨기록 줄을 지우면 참가권이 되살아날 수 있어요. 연습 기록 정리할 때만 지우세요.'],
-    ['🛒 물품 구매','선생님이 산 물건·가격·수량을 적는 탭이에요 (사이트와 무관). 오른쪽 위 [전체 예산]만 적으면 사용한 금액·남은 예산이 자동 계산돼요.'],
+    ['⚠️ 주의','탭 이름과 제목 줄은 바꾸지 마세요. [물품 구매]의 사이트 상품 이름과 학생 이름은 행사 중에는 바꾸지 마세요.'],
+    ['⚠️ 주의','주문·당첨기록 줄을 지우면 참가권이 되살아나고 재고가 다시 늘어요. 연습 기록 정리할 때만 지우세요.'],
     ['💡 팁','칸 위 제목에 마우스를 올리면 설명이 나와요. 행사 전에 [파일 → 사본 만들기]로 백업해 두세요.']
   ];
   lines.forEach(function(r,i){ g.getRange(i+1,1,1,r.length).setValues([r]); });
   g.getRange('A1').setFontSize(20).setFontWeight('bold').setFontColor('#b50005');
   g.getRange(3,1,lines.length-2,1).setFontWeight('bold').setFontSize(12);
   g.getRange(3,2,lines.length-2,1).setFontSize(12).setWrap(true);
-  g.getRange('A16:B17').setBackground('#ffe9e7'); g.getRange('A18:B18').setBackground('#fff6d6'); g.getRange('A5:B6').setBackground('#eef6ff');
-  g.setColumnWidth(1,120); g.setColumnWidth(2,620);
+  g.getRange('A3:B4').setBackground('#fff3e0'); g.getRange('A5:B6').setBackground('#eef6ff'); g.getRange('A7:B7').setBackground('#f3e5f5');
+  g.getRange('A15:B16').setBackground('#ffe9e7'); g.getRange('A17:B17').setBackground('#fff6d6');
+  g.setColumnWidth(1,120); g.setColumnWidth(2,720);
   ss.setActiveSheet(g); ss.moveActiveSheet(1);
   SpreadsheetApp.flush();
-  재고반영();
-  try { 물품구매시트(); } catch (x) {}
-  try { 초기재고반영(); } catch (x) {}
 }
+
 
 /* ===== [물품 구매] 탭: 선생님이 산 물건과 예산 관리 (사이트와는 연결되지 않아요) ===== */
 var BUY_TAB = '물품 구매';
@@ -1654,6 +1663,7 @@ function 마켓초기화() {
       sh.getRange(2, 1, sh.getMaxRows() - 1, U_HDR.length).clearContent();
       if (T.test) sh.getRange(2, 1, 1, 7).setValues([['선생님', '', TEACHER.name, '', '무제한', TEACHER.pw, '시연용 · 기록 안 남음']]);
     });
+    샘플댓글넣기_();   // 분위기용 샘플 댓글 10개 (실제 학생 아님)
     // 5) 물품과 연결 안 된 경품(배민 등) 남은수량 = 처음수량
     var bx = ss.getSheetByName(TAB_NAMES.box);
     if (bx && bx.getLastRow() > 1) {
@@ -1666,7 +1676,364 @@ function 마켓초기화() {
     }
     try { PropertiesService.getScriptProperties().deleteProperty('stockDay'); } catch (x) {}
   } finally { lock.releaseLock(); }
-  재고반영();   // 현재고·당일재고·경품(물품 연결) 수량 새로고침
+  재고반영();   // 현 재고·경품(물품 연결) 수량 새로고침
+  탭순서정리_();
   SpreadsheetApp.flush();
   try { ss.toast('학생 기록을 모두 비웠어요. 이제 학생 명단 탭에 진짜 학생을 넣어 주세요! (지운 기록은 숨김 탭 초기화전_… 에 있어요)', '✅ 마켓 초기화 완료', 10); } catch (x) {}
+}
+
+/* ====================== [물품 구매] 탭 하나로 물품 관리 ======================
+ * 한 줄 = 산 물건 하나. [사이트 상품] 이 같은 줄들은 사이트에서 물건 1개로 묶여요 (랜덤 젤리 = 하리보 + 새콤짱).
+ * 판매 가격·판매 여부·이미지·설명은 묶음의 첫 줄(대표 줄)에만 적어요.
+ * 사이트 재고 = 묶음의 판매 수량 합계 (판매 수량이 비어 있으면 구매량). */
+var MK_H = ['물품','사이트 상품','카테고리','묶음 수량 및 가격','개별 가격','구매량','총액','판매 수량','구매 링크','구매 완료',
+            '판매 가격','판매 여부','이미지','설명','판매됨','현 재고','추가 구매','ID'];
+var MK_FIRST = 4, MK_ROWS = 150;
+var MK_CATS = ['참가권','쿠폰','간식','문구','굿즈','경품'];
+var MK_SALE = ['판매','숨김','경품'];
+var MK_OLD_ITEMS = '물품';
+var MK_C = {}; MK_H.forEach(function(h, i){ MK_C[h] = i; });
+
+function mkIsNew_(sh) {
+  if (!sh || sh.getLastRow() < 3 || sh.getLastColumn() < MK_H.length) return false;
+  return sh.getRange(3,1,1,MK_H.length).getValues()[0].map(function(x){ return String(x).trim(); }).join('|') === MK_H.join('|');
+}
+function mkAutoId_(name) {
+  var h = 0, s = String(name); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 2147483647;
+  return 'i' + h.toString(36);
+}
+function mkNum_(v) { return v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v); }
+
+/** [물품 구매] 탭 → 사이트 물품 목록 (묶음별 1개) */
+function mkGroups_(sh) {
+  var last = sh.getLastRow(); if (last < MK_FIRST) return [];
+  var vals = sh.getRange(MK_FIRST, 1, last - MK_FIRST + 1, MK_H.length).getValues();
+  var order = [], G = {};
+  vals.forEach(function(r, i){
+    var nm = String(r[0]).trim(); if (!nm) return;
+    var site = String(r[1]).trim() || nm;
+    var g = G[site]; if (!g) { g = G[site] = { name: site, rows: [], vals: [], buy: 0, sale: 0 }; order.push(site); }
+    var row = MK_FIRST + i; g.rows.push(row); g.vals.push(r);
+    var hasSale = String(r[MK_C['판매 가격']]).trim() !== '' || String(r[MK_C['판매 여부']]).trim() !== '';
+    if (g.rep === undefined || (hasSale && !g.repHasSale)) { g.rep = row; g.repHasSale = hasSale; }
+    ['카테고리','판매 가격','판매 여부','이미지','설명','ID'].forEach(function(k){
+      var v = r[MK_C[k]]; if ((g[k] === undefined || g[k] === '') && String(v).trim() !== '') g[k] = v;
+    });
+    var b = mkNum_(r[MK_C['구매량']]), s = mkNum_(r[MK_C['판매 수량']]);
+    g.buy += b || 0; g.sale += (s !== null ? s : (b || 0));
+  });
+  return order.map(function(k){ return G[k]; });
+}
+
+/** 사이트·게임이 쓰는 물품 목록을 [물품 구매] 탭에서 만들어요 (예전 시트면 [물품] 탭에서 읽어요) */
+function loadItems_(ss, db) {
+  var sh = ss.getSheetByName(BUY_TAB);
+  if (sh && mkIsNew_(sh)) {
+    db._sh.items = sh; db._hdr.items = MK_H; db._itemsNew = true;
+    db.items = mkGroups_(sh).map(function(g){
+      var sale = String(g['판매 여부'] || '').trim();
+      return { 'ID': String(g['ID'] || '').trim() || mkAutoId_(g.name), '카테고리': String(g['카테고리'] || '').trim(), '이름': g.name,
+        '가격': mkNum_(g['판매 가격']) || 0, '초기재고': g.sale, '구매량합계': g.buy, '1인최대': 1,
+        '판매': sale === '판매' ? 'Y' : '숨김', '판매여부': sale || '숨김', '이미지': String(g['이미지'] || '').trim(), '설명': String(g['설명'] || '').trim(),
+        _rows: g.rows, _rep: g.rep, _vals: g.vals, _r: g.rep };
+    });
+    return;
+  }
+  var it = ss.getSheetByName(MK_OLD_ITEMS);   // 아직 합치기 전 시트
+  db.items = [];
+  if (!it || it.getLastRow() < 2) return;
+  var vals = it.getDataRange().getValues(), h = vals[0].map(function(x){ return String(x).trim(); });
+  db._sh.items = it; db._hdr.items = h;
+  db.items = vals.slice(1).map(function(r, i){ var o = { _r: i + 2 }; h.forEach(function(name, j){ o[name] = r[j]; }); return o; })
+    .filter(function(o){ return String(o['ID'] || '').trim() !== ''; });
+}
+
+/** 판매됨·현 재고·추가 구매·ID 칸을 채워요 (대표 줄에 숫자, 나머지 줄엔 〃) */
+function mkWriteStock_(db) {
+  var sh = db._sh.items; if (!sh || !db._itemsNew) return;
+  var last = sh.getLastRow(); if (last < MK_FIRST) return;
+  var n = last - MK_FIRST + 1, c0 = MK_C['판매됨'] + 1;
+  var cur = sh.getRange(MK_FIRST, c0, n, 4).getValues();
+  var out = cur.map(function(){ return ['', '', '', '']; });
+  db.items.forEach(function(i){
+    var st = E_stock(db, i), sold = Math.max(0, st.init - st.cur), own = i['구매량합계'];
+    var warn = own <= 0 ? (sold > 0 ? '🔴 추가 구매 필요' : '—') : sold > own ? '🔴 추가 구매 필요' : sold >= own * 0.8 ? '⚠️ 곧 부족' : '✅ 여유';
+    i['현재고'] = st.cur;
+    i._rows.forEach(function(row){
+      var k = row - MK_FIRST;
+      out[k] = row === i._rep ? [sold, st.cur, warn, i['ID']] : ['〃', '〃', '〃', ''];
+    });
+  });
+  var same = out.every(function(r, k){ return r.every(function(v, j){ return String(v) === String(cur[k][j]); }); });
+  if (!same) sh.getRange(MK_FIRST, c0, n, 4).setValues(out);
+}
+
+/** 랜덤 묶음(여러 줄)의 구성 이름 → 사이트 '무엇이 들어있을까?' 팝업 */
+function mkPools_(ss) {
+  var sh = ss.getSheetByName(BUY_TAB), out = {};
+  if (!sh || !mkIsNew_(sh)) return null;
+  mkGroups_(sh).forEach(function(g){
+    if (g.rows.length < 2) return;
+    out[g.name] = g.vals.map(function(r){ return poolLabel_(String(r[0]).trim(), ''); })
+      .filter(function(x, i, a){ return x && a.indexOf(x) === i; });
+  });
+  return out;
+}
+
+/* ---------- 합치기 (한 번만): 예전 [물품 구매] + [물품] → 새 [물품 구매] ---------- */
+function 물품통합_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(BUY_TAB), it = ss.getSheetByName(MK_OLD_ITEMS);
+  if (sh && mkIsNew_(sh)) return false;
+  var stamp = Utilities.formatDate(new Date(), 'Asia/Seoul', 'MMdd_HHmm');
+  // 1) 예전 [물품] 탭 읽기
+  var items = [], byName = {};
+  var ALIAS = {'디비의 랜덤 사탕과 젤리':'디비의 랜덤 젤리','랜덤 사탕 or 젤리':'디비의 랜덤 젤리','캔디 (담라)':'담라 젤리','랜덤 지우개 뽑기':'포스의 랜덤 지우개'};
+  if (it && it.getLastRow() > 1) {
+    var ih = it.getRange(1,1,1,it.getLastColumn()).getValues()[0].map(function(x){ return String(x).trim(); });
+    it.getRange(2,1,it.getLastRow()-1,ih.length).getValues().forEach(function(r){
+      var o = {}; ih.forEach(function(h, j){ o[h] = r[j]; });
+      if (!String(o['ID'] || '').trim()) return;
+      o['이름'] = ALIAS[String(o['이름']).trim()] || String(o['이름']).trim();
+      items.push(o); byName[o['이름']] = o;
+    });
+  } else {
+    E_seedItems().forEach(function(r){ var o = {}; HEADERS.items.forEach(function(h, j){ o[h] = r[j]; }); o['이름'] = ALIAS[o['이름']] || o['이름']; items.push(o); byName[o['이름']] = o; });
+  }
+  // 2) 예전 [물품 구매] 탭 읽기
+  var oldRows = [], budget = 0;
+  if (sh && sh.getLastRow() >= 3) {
+    var lc = Math.max(sh.getLastColumn(), 13);
+    var bh = sh.getRange(3,1,1,lc).getValues()[0].map(function(x){ return String(x).trim(); });
+    var b = function(n){ return bh.indexOf(n); };
+    if (sh.getLastRow() >= 4 && b('물품') >= 0) sh.getRange(4,1,sh.getLastRow()-3,lc).getValues().forEach(function(r){
+      var nm = String(r[b('물품')]).trim(); if (!nm) return;
+      var g = function(n){ return b(n) >= 0 ? r[b(n)] : ''; };
+      oldRows.push({ nm: nm, cat: String(g('카테고리')).trim(), bundle: g('묶음 수량 및 가격'), unit: g('개별 가격'), buy: g('구매량'),
+        sale: g('판매 수량'), link: g('구매 링크'), yn: String(g('판매 여부')).trim().toUpperCase(), done: g('구매 완료') === true });
+    });
+    [['O4','O5'],['T4','T5'],['N4','N5']].forEach(function(p){
+      try { if (!budget && /총 예산/.test(String(sh.getRange(p[0]).getValue()))) budget = Number(sh.getRange(p[1]).getValue()) || 0; } catch (x) {}
+    });
+    sh.copyTo(ss).setName(BUY_TAB + '_백업_통합전_' + stamp).hideSheet();
+  }
+  // 3) 새 줄 만들기
+  var CATMAP = {'면제권':'쿠폰'};
+  var used = {}, rows = [];
+  oldRows.forEach(function(o){
+    var site = BUY_POOL[o.cat] || ALIAS[o.nm] || o.nm;
+    var item = byName[site];
+    var first = !used[site]; used[site] = true;
+    var cat = item ? String(item['카테고리']).trim() : (o.cat === '경품' ? '경품' : (CATMAP[o.cat] || o.cat));
+    if (o.cat === '경품') cat = '경품';
+    var row = [o.nm, site === o.nm ? '' : site, cat, o.bundle, mkNum_(o.unit) === null ? '' : Number(o.unit), mkNum_(o.buy) === null ? '' : Number(o.buy), '',
+      mkNum_(o.sale) === null ? '' : Number(o.sale), o.link, o.done, '', '', '', '', '', '', '', ''];
+    if (first) {
+      var sv = item ? String(item['판매']).trim().toUpperCase() : '';
+      var sale = o.cat === '경품' ? '경품' : item ? (sv === '숨김' || sv === 'N' ? '숨김' : '판매') : (o.yn === 'N' ? '숨김' : '숨김');
+      row[MK_C['판매 가격']] = item ? (mkNum_(item['가격']) || 0) : '';
+      row[MK_C['판매 여부']] = sale;
+      row[MK_C['이미지']] = item ? String(item['이미지'] || '') : '';
+      row[MK_C['설명']] = item ? String(item['설명'] || '') : '';
+      row[MK_C['ID']] = item ? String(item['ID']) : mkAutoId_(site);
+    }
+    rows.push(row);
+  });
+  // [물품]에만 있던 사이트 상품은 아래에 추가
+  items.forEach(function(item){
+    var site = item['이름']; if (used[site]) return; used[site] = true;
+    var sv = String(item['판매']).trim().toUpperCase(), q = mkNum_(item['초기재고']);
+    var row = MK_H.map(function(){ return ''; });
+    row[0] = site; row[MK_C['카테고리']] = String(item['카테고리']).trim(); row[MK_C['구매량']] = q === null ? '' : q; row[MK_C['판매 수량']] = q === null ? '' : q;
+    row[MK_C['구매 완료']] = false;
+    row[MK_C['판매 가격']] = mkNum_(item['가격']) || 0; row[MK_C['판매 여부']] = (sv === '숨김' || sv === 'N') ? '숨김' : '판매';
+    row[MK_C['이미지']] = String(item['이미지'] || ''); row[MK_C['설명']] = String(item['설명'] || ''); row[MK_C['ID']] = String(item['ID']);
+    rows.push(row);
+  });
+  // 사이트 순서대로 (참가권 → 쿠폰 → 간식 → 문구 → 굿즈 → 경품), 묶음은 붙여서
+  var catRank = function(c){ var k = MK_CATS.indexOf(c); return k < 0 ? 99 : k; };
+  var siteOf = function(r){ return String(r[1]).trim() || String(r[0]).trim(); };
+  var firstIdx = {}; rows.forEach(function(r, i){ var s = siteOf(r); if (firstIdx[s] === undefined) firstIdx[s] = i; });
+  var catOf = {}; rows.forEach(function(r){ var s = siteOf(r); if (!catOf[s] && r[2]) catOf[s] = r[2]; });
+  rows = rows.map(function(r, i){ return {r:r, i:i}; }).sort(function(a, b){
+    var sa = siteOf(a.r), sb = siteOf(b.r);
+    return (catRank(catOf[sa]) - catRank(catOf[sb])) || (firstIdx[sa] - firstIdx[sb]) || (a.i - b.i);
+  }).map(function(x){ return x.r; });
+  // 4) 탭 다시 만들기
+  if (!sh) sh = ss.insertSheet(BUY_TAB);
+  var all = sh.getRange(1,1,sh.getMaxRows(),sh.getMaxColumns());
+  try { if (sh.getFilter()) sh.getFilter().remove(); } catch (x) {}
+  all.breakApart(); all.clearDataValidations(); sh.clear(); sh.clearConditionalFormatRules(); all.clearNote();
+  sh.getBandings().forEach(function(bd){ bd.remove(); });
+  sh.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(function(p){ p.remove(); });
+  if (sh.getMaxRows() < MK_FIRST + MK_ROWS) sh.insertRowsAfter(sh.getMaxRows(), MK_FIRST + MK_ROWS - sh.getMaxRows());
+  if (sh.getMaxColumns() < 24) sh.insertColumnsAfter(sh.getMaxColumns(), 24 - sh.getMaxColumns());
+  sh.showColumns(1, sh.getMaxColumns());
+  sh.getRange(3,1,1,MK_H.length).setValues([MK_H]);
+  if (rows.length) {
+    sh.getRange(MK_FIRST, MK_C['묶음 수량 및 가격'] + 1, rows.length, 1).setNumberFormat('@');
+    sh.getRange(MK_FIRST, 1, rows.length, MK_H.length).setValues(rows);
+  }
+  sh.getRange('T5').setValue(budget);
+  // 5) 예전 [물품] 탭은 숨겨서 보관
+  if (it) { try { if (it.getFilter()) it.getFilter().remove(); } catch (x) {} it.setName(MK_OLD_ITEMS + '_백업_통합전_' + stamp); it.hideSheet(); }
+  물품구매탭꾸미기_(sh);
+  return true;
+}
+
+/** [물품 구매] 탭 서식·검사 규칙·예산 박스 (데이터는 그대로) */
+function 물품구매탭꾸미기_(sh) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(); sh = sh || ss.getSheetByName(BUY_TAB);
+  var R = MK_ROWS, F = MK_FIRST, L = F + R - 1, N = MK_H.length;
+  if (sh.getMaxRows() < L + 1) sh.insertRowsAfter(sh.getMaxRows(), L + 1 - sh.getMaxRows());
+  if (sh.getMaxColumns() < 24) sh.insertColumnsAfter(sh.getMaxColumns(), 24 - sh.getMaxColumns());
+  try { if (sh.getFilter()) sh.getFilter().remove(); } catch (x) {}
+  sh.setTabColor('#ff9800');
+  sh.getRange('A1:N1').breakApart(); sh.getRange('A2:N2').breakApart();
+  sh.getRange('A1').setValue('🛒 물품 구매 · 판매 관리').setFontSize(18).setFontWeight('bold').setFontColor('#b50005');
+  sh.getRange('A2').setValue('주황 = 산 물건 정보 / 파랑 = 사이트 판매 정보 (묶음의 첫 줄에만) / 회색 = 자동. ' +
+    '[사이트 상품]이 같은 줄은 사이트에서 물건 1개로 묶여요 (예: 하리보·새콤짱 → 디비의 랜덤 젤리). 사이트 재고 = 판매 수량 합계 (비우면 구매량).')
+    .setFontColor('#666666').setFontSize(10);
+  // 제목 줄
+  var hdr = sh.getRange(3,1,1,N);
+  hdr.setValues([MK_H]).setFontWeight('bold').setFontColor('#ffffff').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+  sh.getRange(3,1,1,10).setBackground('#ff9800');
+  sh.getRange(3,11,1,4).setBackground('#1e88e5');
+  [7,15,16,17,18].forEach(function(c){ sh.getRange(3,c).setBackground('#9e9e9e'); });
+  sh.getRange(3,10).setBackground('#2e7d32');
+  sh.setRowHeight(3, 36); sh.setFrozenRows(3); sh.setFrozenColumns(1);
+  [190,140,70,130,80,75,95,75,150,70, 85,75,110,230, 70,75,120,80].forEach(function(w,i){ sh.setColumnWidth(i+1, w); });
+  // 칸 서식
+  var body = sh.getRange(F,1,R,N);
+  body.clearDataValidations().setVerticalAlignment('middle').setFontWeight('normal').setFontColor('#000000').setBackground(null);
+  sh.getRange(F,2,R,N-1).setHorizontalAlignment('center');
+  sh.getRange(F,1,R,1).setFontWeight('bold');
+  sh.getRange(F,MK_C['설명']+1,R,1).setHorizontalAlignment('left').setWrap(true);
+  sh.getRange(F,MK_C['구매 링크']+1,R,1).setHorizontalAlignment('left').setFontColor('#1565c0').setNumberFormat('@');
+  sh.getRange(F,MK_C['묶음 수량 및 가격']+1,R,1).setNumberFormat('@');
+  sh.getRange(F,MK_C['개별 가격']+1,R,1).setNumberFormat('#,##0"원"');
+  sh.getRange(F,MK_C['구매량']+1,R,1).setNumberFormat('#,##0"개"');
+  sh.getRange(F,MK_C['판매 수량']+1,R,1).setNumberFormat('#,##0"개"');
+  sh.getRange(F,MK_C['판매 가격']+1,R,1).setNumberFormat('#,##0"P"').setFontColor('#0d47a1').setFontWeight('bold');
+  sh.getRange(F,11,R,4).setBackground('#f1f8ff');
+  var grey = function(c, fmt){ var g = sh.getRange(F,c,R,1).setBackground('#f3f3f3').setFontColor('#444444').setFontWeight('bold'); if (fmt) g.setNumberFormat(fmt); return g; };
+  grey(7, '#,##0"원"'); grey(15, '#,##0"개"'); grey(16, '#,##0"개"'); grey(17); grey(18).setFontColor('#999999').setFontWeight('normal');
+  // 총액 수식 (예전 값이 있으면 지우고)
+  var gF = []; for (var r = F; r <= L; r++) gF.push(['=IF(OR($E' + r + '="",$F' + r + '=""),"",$E' + r + '*$F' + r + ')']);
+  sh.getRange(F,7,R,1).setFormulas(gF);
+  // 체크박스·드롭다운·숫자 검사
+  var cb = sh.getRange(F,10,R,1), cbv = cb.getValues();
+  cb.insertCheckboxes(); cb.setValues(cbv.map(function(x){ return [x[0] === true]; }));
+  var num = function(help){ return SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText(help).build(); };
+  sh.getRange(F,5,R,2).setDataValidation(num('숫자만 입력 가능함'));
+  sh.getRange(F,8,R,1).setDataValidation(num('숫자만 입력 가능함 (비우면 구매량과 같음)'));
+  sh.getRange(F,11,R,1).setDataValidation(num('포인트 (숫자만)'));
+  sh.getRange(F,3,R,1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(MK_CATS, true).setAllowInvalid(false).build());
+  sh.getRange(F,12,R,1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(MK_SALE, true).setAllowInvalid(false).build());
+  // 제목 메모
+  hdr.clearNote();
+  var note = function(c, t){ sh.getRange(3, c).setNote(t); };
+  note(1, '산 물건 이름');
+  note(2, '사이트에 보일 상품 이름. 비우면 [물품] 이름 그대로. 여러 줄에 같은 이름을 적으면 사이트에서 1개 상품으로 묶이고, 학생은 그중 하나를 랜덤으로 받아요. 랜덤박스·룰렛 상품명과 같으면 경품도 이 재고에서 나가요.');
+  note(3, '사이트 칸: 참가권 / 쿠폰 / 간식 / 문구 / 굿즈 / 경품(사이트 판매 X)');
+  note(4, '자유 메모 (예: 1kg 93개 / 14,750원). 계산 안 함');
+  note(5, '1개당 산 가격 (원)'); note(6, '실제로 산 개수'); note(7, '자동: 개별 가격 × 구매량. 예산 계산에 써요');
+  note(8, '사이트에 걸 개수. 비우면 구매량과 같아요. 묶음이면 합계가 사이트 재고예요');
+  note(9, '구매처 주소'); note(10, '실제로 샀으면 체크');
+  note(11, '사이트 가격 (포인트). 묶음은 첫 줄에만');
+  note(12, '판매 = 사이트에서 팜 / 숨김 = 사이트에 안 보임 / 경품 = 사이트엔 안 보이고 랜덤박스·룰렛 경품으로만 나감. 비우면 숨김');
+  note(13, '이미지 이름 (사이트 img/items 폴더 파일 이름, 예: snack_a). 묶음은 첫 줄에만');
+  note(14, '사이트 설명. 묶음은 첫 줄에만');
+  note(15, '자동: 팔린 개수 + 경품으로 나간 개수 (묶음은 첫 줄에 합계, 나머지 줄은 〃)');
+  note(16, '자동: 사이트 남은 재고 = 판매 수량 합계 − 판매됨');
+  note(17, '자동: 판매됨이 구매량의 80% 이상이면 ⚠️, 넘으면 🔴');
+  note(18, '자동 (건드리지 마세요): 주문 기록과 연결되는 번호');
+  // 조건부 서식
+  var all = sh.getRange(F,1,R,N);
+  sh.setConditionalFormatRules([
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LEFT($Q' + F + ',2)="🔴"').setBackground('#ffcdd2').setFontColor('#b50005').setRanges([all]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LEFT($Q' + F + ',1)="⚠"').setBackground('#fff3c4').setRanges([sh.getRange(F,17,R,1)]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(ISNUMBER($P' + F + '),$P' + F + '<=10,$L' + F + '="판매")').setBackground('#ffd6d3').setFontColor('#b50005').setRanges([sh.getRange(F,16,R,1)]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$O' + F + '="〃"').setFontColor('#bbbbbb').setRanges([sh.getRange(F,15,R,3)]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=OR($L' + F + '="숨김",$L' + F + '="경품")').setFontColor('#8a8a8a').setRanges([sh.getRange(F,11,R,4)]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$J' + F + '=TRUE').setBackground('#e6f4ea').setRanges([sh.getRange(F,1,R,10)]).build()
+  ]);
+  sh.hideColumns(18);
+  // 오른쪽 예산 박스 (T~X)
+  var prev = Number(sh.getRange('T5').getValue()) || 0;
+  var box = sh.getRange('T1:X16'); box.breakApart(); box.clear(); box.clearDataValidations(); box.clearNote();
+  sh.setColumnWidth(19, 24); for (var c = 20; c <= 24; c++) sh.setColumnWidth(c, 85);
+  var Lb = function(a1, text, bg){ return sh.getRange(a1).merge().setValue(text).setFontWeight('bold').setFontSize(14).setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground(bg).setFontColor('#ffffff'); };
+  var Vb = function(a1, bg, size){ return sh.getRange(a1).merge().setFontWeight('bold').setFontSize(size).setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground(bg).setNumberFormat('#,##0"원"'); };
+  sh.getRange('T3:X3').merge().setValue('💰 예산 현황').setFontSize(16).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground('#b50005').setFontColor('#ffffff');
+  Lb('T4:X4', '총 예산 (직접 입력)', '#5c6bc0');
+  sh.getRange('T5').setValue(prev);
+  Vb('T5:X6', '#ffffff', 26).setFontColor('#283593').setNote('총 예산 직접 입력');
+  Lb('T7:X7', '사용 예산', '#ef6c00');
+  Vb('T8:X9', '#fff3e0', 26).setFontColor('#e65100').setFormula('=SUM(G' + F + ':G' + L + ')').setNote('자동: 왼쪽 총액 합계');
+  Lb('T10:X10', '남은 예산', '#2e7d32');
+  Vb('T11:X12', '#e8f5e9', 30).setFontColor('#1b5e20').setFormula('=T5-T8').setNote('자동: 총 예산 − 사용 예산');
+  sh.getRange('T14:U14').merge().setValue('총 인원').setFontWeight('bold').setHorizontalAlignment('center').setBackground('#fff3e0');
+  sh.getRange('V14:X14').merge().setFontWeight('bold').setHorizontalAlignment('center').setBackground('#f3f3f3').setNumberFormat('#,##0"명"')
+    .setFormula('=IFERROR(COUNTA(\'학생 명단 [4-5학년]\'!C2:C),0)+IFERROR(COUNTA(\'학생 명단 [6학년]\'!C2:C),0)');
+  sh.getRange('T15:U15').merge().setValue('1인당 사용 금액').setFontWeight('bold').setHorizontalAlignment('center').setBackground('#fff3e0');
+  sh.getRange('V15:X15').merge().setFontWeight('bold').setHorizontalAlignment('center').setBackground('#f3f3f3').setNumberFormat('#,##0"원"').setFormula('=IF(V14>0,T8/V14,"")');
+  sh.getRange('T3:X12').setBorder(true,true,true,true,false,false,'#5c2b10',SpreadsheetApp.BorderStyle.SOLID_THICK);
+  ['T4:X6','T7:X9','T10:X12'].forEach(function(a){ sh.getRange(a).setBorder(true,true,true,true,false,false,'#5c2b10',SpreadsheetApp.BorderStyle.SOLID_MEDIUM); });
+  sh.getRange('T14:X15').setBorder(true,true,true,true,true,true,'#bdbdbd',SpreadsheetApp.BorderStyle.SOLID);
+  // 정렬 버튼 (묶음 순서가 바뀌어도 괜찮아요)
+  sh.getRange(3,1,R+1,N).createFilter();
+  sh.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(function(p){ if (p.getDescription() === '자동 칸') p.remove(); });
+  sh.getRange(F,15,R,4).protect().setDescription('자동 칸').setWarningOnly(true);
+}
+
+/* ---------- 메뉴에서 부르는 이름들 (예전 이름도 새 방식으로) ---------- */
+/** 물품 구매 탭 만들기/정리하기: 처음이면 [물품]과 합치고, 아니면 서식만 다시 */
+function 물품구매시트() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(BUY_TAB);
+  if (!mkIsNew_(sh)) 물품통합_(); else 물품구매탭꾸미기_(sh);
+  재고반영();
+}
+function 초기재고반영() { 재고반영(); }
+function 물품구매목록정리() { 물품구매시트(); }
+function 물품구매목록정리_(ss) { /* 합친 뒤로는 쓰지 않아요 */ }
+function 새물품목록적용() { 물품구매시트(); }
+function 볼펜키링적용() { 물품구매시트(); }
+
+/* ---------- 탭 순서 ---------- */
+var TAB_ORDER = ['안내', BUY_TAB, '주문', '랜덤박스', '룰렛', '당첨기록', '학생 명단 [4-5학년]', '학생 명단 [6학년]', '댓글', '금지어', '편지'];
+function 탭순서정리_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), pos = 1;
+  TAB_ORDER.forEach(function(n){
+    var sh = ss.getSheetByName(n); if (!sh) return;
+    var hidden = sh.isSheetHidden && sh.isSheetHidden();
+    ss.setActiveSheet(sh); ss.moveActiveSheet(pos++);
+    if (hidden) sh.hideSheet();
+  });
+  var g = ss.getSheetByName('안내'); if (g) ss.setActiveSheet(g);
+}
+
+/* ---------- 샘플 댓글 (실제 학생 아님 · 포인트·참여 집계 X) ---------- */
+var SAMPLE_COMMENTS = [
+  ['5학년','김서아','크리스마스 마켓 너무 기대돼요! 🎄'],
+  ['4학년','이도현','DYB 선생님들 항상 감사합니다 😊'],
+  ['6학년','박하윤','랜덤박스 열 때 진짜 두근두근했어요!'],
+  ['5학년','최지안','룰렛 돌리는 거 너무 재밌어요 🎡'],
+  ['4학년','정우진','간식 종류가 많아서 고르기 힘들어요 ㅎㅎ'],
+  ['6학년','강예린','DYB에서 공부하는 게 제일 즐거워요!'],
+  ['5학년','윤시후','선생님 덕분에 영어가 재밌어졌어요 💕'],
+  ['4학년','장하람','친구들이랑 간식 나눠 먹을 거예요 🍪'],
+  ['6학년','임채원','크리스마스 굿즈 너무 귀여워요!'],
+  ['5학년','한유준','모두 메리 크리스마스! 🎅']
+];
+function 샘플댓글넣기_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(TAB_NAMES.comments); if (!sh) return;
+  var h = sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0].map(function(x){ return String(x).trim(); });
+  var base = new Date().getTime(), n = SAMPLE_COMMENTS.length;
+  var rows = SAMPLE_COMMENTS.map(function(c, i){
+    var t = Utilities.formatDate(new Date(base - (n - i) * 7 * 60000), 'Asia/Seoul', 'MM/dd HH:mm:ss');
+    var o = {'시간':t, '학년':c[0], '이름':c[1], '내용':c[2], '상태':'', '지급포인트':0, '학생코드':'SAMPLE|' + (i + 1)};
+    return h.map(function(k){ return o[k] === undefined ? '' : o[k]; });
+  });
+  var tc = h.indexOf('시간') + 1; if (tc > 0) sh.getRange(2, tc, n, 1).setNumberFormat('@');
+  sh.getRange(2, 1, n, h.length).setValues(rows);
 }
