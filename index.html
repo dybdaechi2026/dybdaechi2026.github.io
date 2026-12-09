@@ -145,6 +145,7 @@ header.top::after{content:"";position:absolute;left:0;right:0;bottom:-19px;heigh
 @media (max-width:1100px){.wallet-in{flex-wrap:wrap}}
 @media (max-width:600px){.wallet .wbtns{flex:1 1 100%;margin-left:0}.wallet .wbtns .btn.small{flex:1;text-align:center}}
 .wallet .me{display:flex;align-items:center;gap:6px;font-size:28px;flex:none}
+.wallet .me.long{font-size:22px}
 .wallet .me img{width:56px;height:56px;object-fit:contain}
 .chip{display:inline-flex;align-items:center;gap:5px;background:#fff;border:3px solid var(--line);border-radius:999px;padding:6px 14px 4px;font-size:22px;white-space:nowrap;flex:none}
 .chip b{font-weight:400;color:var(--deep);font-size:28px}
@@ -219,9 +220,21 @@ section.view.on{display:block}
 .card .body{display:contents}
 .card.wide{grid-column:1/-1;flex-direction:row;gap:26px;padding:16px 26px 16px 16px}
 .card.wide .pic{flex:0 0 58%;aspect-ratio:auto;padding:12px}
-.card.wide .pic img{max-height:270px;max-width:100%;width:auto}
+.card.wide .pic img{max-height:min(340px,58vw);max-width:min(100%,676px);width:auto}   /* 원본 676px보다 크게 늘리지 않음 */
 .card.wide .body{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:10px}
-.card.wide .name{font-size:clamp(24px,2.8vw,34px)}
+.grid .card.wide .name,.card.wide .name{font-size:clamp(30px,3.6vw,44px);font-family:'Jua',sans-serif;color:var(--deep);-webkit-text-stroke:1.5px var(--line);paint-order:stroke fill;text-shadow:0 4px 0 #ffc83d,0 0 18px rgba(255,200,61,.55);letter-spacing:.5px;line-height:1.15;text-align:center;min-height:0;margin-top:4px}
+.card.wide{border-color:var(--line);box-shadow:0 6px 0 var(--line),0 0 0 5px #ffd54f inset,0 0 28px rgba(255,200,61,.65);background:linear-gradient(135deg,#fffdf3,#fff6d8 55%,#fffdf3)}
+.card.wide .body{position:relative;padding:18px 8px;border-radius:22px;background:radial-gradient(ellipse at 50% 45%,rgba(255,220,120,.45),rgba(255,255,255,0) 70%)}
+.card.wide .grand{display:inline-block;font-family:'Jua',sans-serif;font-size:clamp(16px,1.6vw,20px);letter-spacing:1.5px;color:#fff;background:linear-gradient(90deg,#e5403a,#ff7a59,#e5403a);border:3px solid var(--line);border-radius:999px;padding:5px 16px 3px;box-shadow:0 4px 0 var(--line);transform:rotate(-2deg);animation:grandPulse 1.6s ease-in-out infinite}
+.card.wide .grand-sub{font-size:clamp(17px,1.7vw,21px);color:#8a5a00;font-weight:700}
+.grid .card.wide .tag,.card.wide .tag{font-size:clamp(24px,2.6vw,32px);padding:8px 26px 5px;border-width:3.5px;background:linear-gradient(180deg,#ffe58a,#ffc83d 60%,#f5a623);box-shadow:0 5px 0 var(--line),inset 0 2px 0 rgba(255,255,255,.7);position:relative;overflow:hidden}
+.card.wide .tag::after{content:"";position:absolute;top:0;bottom:0;width:30%;left:-40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);animation:shine 2.2s infinite}
+.card.wide .stepper{transform:scale(1.4);margin:14px 0 8px}
+.card.wide .stock{transform:scale(1.3);margin:6px 0}
+.card.wide .spk{position:absolute;font-style:normal;color:#ffb300;text-shadow:0 0 6px rgba(255,200,61,.9);animation:twinkle 1.6s infinite;pointer-events:none}
+.card.wide .spk.s1{top:6%;left:8%;font-size:26px}.card.wide .spk.s2{top:14%;right:8%;font-size:22px;animation-delay:.4s}
+.card.wide .spk.s3{bottom:16%;left:4%;font-size:20px;animation-delay:.8s}.card.wide .spk.s4{bottom:8%;right:6%;font-size:28px;animation-delay:1.2s}
+@keyframes grandPulse{0%,100%{transform:rotate(-2deg) scale(1)}50%{transform:rotate(-2deg) scale(1.07)}}
 @media (max-width:700px){.card.wide{flex-direction:column}.card.wide .pic{flex:none}}
 .card .stepper{margin-top:auto;padding-top:8px}
 .card:hover{transform:translateY(-6px)}
@@ -423,7 +436,7 @@ section.view.on{display:block}
 .jack-banner{font-size:clamp(22px,5.5vw,31px);white-space:nowrap;color:var(--red);-webkit-text-stroke:1.5px var(--line);text-shadow:0 3px 0 var(--gold);margin-top:2px}
 
 @media (max-width:640px){
-  .wallet-in{gap:6px;padding:6px 8px}.wallet .me{font-size:20px}.wallet .me img{width:32px;height:32px}
+  .wallet-in{gap:6px;padding:6px 8px}.wallet .me{font-size:20px}.wallet .me.long{font-size:17px}.wallet .me img{width:32px;height:32px}
   .chip{font-size:15px;padding:2px 8px 0}.chip b{font-size:18px}.wallet .sp{display:none}
   .preview-badge{font-size:13px}.btn.small{font-size:15px;padding:4px 10px 2px}
   .tabs-in{gap:6px}.tab{font-size:16px;padding:5px 2px 3px;border-radius:16px}.tab img{width:30px;height:30px;margin-top:-10px}
@@ -774,7 +787,7 @@ footer{position:relative;z-index:2;margin-top:70px}
 
 <div id="loading"><div class="ld"><img src="img/xmas/chick.webp" alt=""><span id="ldTxt">산타가 확인 중...</span></div></div>
 
-<script src="shared.js?v=51"></script>
+<script src="shared.js?v=52"></script>
 <script>
 /* ===== 설정: 구글 Apps Script 웹 앱 주소를 넣으면 시트와 실시간 연결돼요 ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbw-Gk3JwXC0E9ldyiBrsvX7HsDqRmU7s8WCZiZnNBBBd-a_rMvbjDk_Ze3HpQ5E1y6b/exec';
@@ -795,7 +808,7 @@ function phImg(name,cat){ const key=name+'|'+cat; if(phCache[key]) return phCach
   const nm=String(name||'').replace(/[<&>"]/g,''); const short=nm.length>9?nm.slice(0,9)+'…':nm;
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect x="6" y="6" width="188" height="188" rx="30" fill="${bg}" stroke="${bd}" stroke-width="6" stroke-dasharray="14 10"/><circle cx="100" cy="86" r="52" fill="#fff" stroke="${bd}" stroke-width="4"/><text x="100" y="108" font-size="62" text-anchor="middle">${ic}</text><text x="100" y="172" font-size="22" font-family="sans-serif" font-weight="700" fill="#5a3b2e" text-anchor="middle">${short}</text></svg>`;
   return phCache[key]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg); }
-const IMG_V='?v=47';
+const IMG_V='?v=48';
 const imgSrc = (k,name,cat) => k ? `img/items/${encodeURIComponent(k)}.webp${IMG_V}` : (name ? phImg(name,cat) : 'img/xmas/chick.webp');
 const IMG_FALLBACK = "this.onerror=null;this.src=this.dataset.ph||'img/xmas/chick.webp'";
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
@@ -891,7 +904,7 @@ const CATORDER=['참가권','쿠폰','간식','문구','굿즈','기타'];
 
 function applyState(st){
   S=st;
-  $('wName').textContent=`${st.user.name} 님`;
+  $('wName').textContent=`${st.user.name} 님`; $('wName').parentNode.classList.toggle('long',Array.from(st.user.name).length>4);   // 긴 이름은 글씨를 살짝 줄여 한 줄 유지
   $('wPts').textContent=won(st.user.points);
   $('wBox').textContent=st.user.tickets.box; $('wRoul').textContent=st.user.tickets.roul;
   $('tBox').textContent=st.user.tickets.box; $('tRoul').textContent=st.user.tickets.roul;
@@ -962,7 +975,8 @@ function cardHTML(it){
   const wide=it.id==='cp_all';
   return `<div class="card ${wide?'wide':''} ${sold?'is-sold':''} ${prep?'is-prep':''} ${hot?'is-hot':''}">${hot?'<span class="hot"><svg viewBox="0 0 60 72"><path d="M30 2C34 18 50 24 52 44C54 62 42 70 30 70C16 70 6 60 8 44C9 34 16 30 18 20C24 28 24 34 28 36C30 24 26 14 30 2Z" fill="#ff6a2b" stroke="#2b1a14" stroke-width="3.5" stroke-linejoin="round"/><path d="M30 30C33 40 42 44 42 54C42 63 36 66 30 66C23 66 18 61 19 53C20 47 24 46 26 40C28 44 29 46 30 46Z" fill="#ffd23d"/></svg><b>인기!</b></span>':''}${limTxt}
     <div class="pic"><img src="${imgSrc(it.img,it.name,it.cat)}" data-ph="${phImg(it.name,it.cat)}" alt="${esc(it.name)}" onerror="${IMG_FALLBACK}"></div>
-    <div class="body"><div class="name">${esc(it.name)}${((S.pools&&S.pools[it.name]&&S.pools[it.name].length)||SAMPLE_POOL[it.name])?`<button class="poolbtn" data-pool="${esc(it.name)}" aria-label="무엇이 들어있는지 보기">🔍</button>`:it.desc?`<button class="info" data-desc="${esc(it.desc)}" data-nm="${esc(it.name)}" aria-label="설명 보기">?</button>`:''}</div>
+    <div class="body">${wide?'<span class="grand">👑 GRAND PRIZE 👑</span><i class="spk s1">✦</i><i class="spk s2">✧</i><i class="spk s3">✦</i><i class="spk s4">✧</i>':''}<div class="name">${esc(it.name)}${((S.pools&&S.pools[it.name]&&S.pools[it.name].length)||SAMPLE_POOL[it.name])?`<button class="poolbtn" data-pool="${esc(it.name)}" aria-label="무엇이 들어있는지 보기">🔍</button>`:it.desc?`<button class="info" data-desc="${esc(it.desc)}" data-nm="${esc(it.name)}" aria-label="설명 보기">?</button>`:''}</div>
+    ${wide?'<div class="grand-sub">이번 마켓 최고의 특권! ✨</div>':''}
     ${prep?'':`<span class="tag">${won(it.price)}포인트</span>`}
     <div class="stock">${prep?'<span class="preptxt">곧 판매 시작! ⏳</span>':sold?'<span class="soldtxt">선물이 매진되었어요.</span>':stockTag({left:it.stock,init:it.base||it.stock})}</div>
     ${(sold||prep)?'':`<div class="stepper"><button data-id="${it.id}" data-d="-1" ${q<=0?'disabled':''}>−</button><span class="q">${q}</span><button class="plus" data-id="${it.id}" data-d="1" ${q>=max?'disabled':''}>+</button></div>`}
