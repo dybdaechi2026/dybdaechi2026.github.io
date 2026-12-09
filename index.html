@@ -143,6 +143,7 @@ header.top::after{content:"";position:absolute;left:0;right:0;bottom:-19px;heigh
 .wallet .btn.small,.wallet .preview-badge,.wallet .chip{white-space:nowrap;flex:none}
 .wallet .wbtns{display:flex;gap:5px;flex:none;margin-left:auto}.wallet .wbtns .btn.small{font-size:15px;padding:6px 9px 4px}
 @media (max-width:1100px){.wallet-in{flex-wrap:wrap}}
+@media (max-width:600px){.wallet .wbtns{flex:1 1 100%;margin-left:0}.wallet .wbtns .btn.small{flex:1;text-align:center}}
 .wallet .me{display:flex;align-items:center;gap:6px;font-size:28px;flex:none}
 .wallet .me img{width:56px;height:56px;object-fit:contain}
 .chip{display:inline-flex;align-items:center;gap:5px;background:#fff;border:3px solid var(--line);border-radius:999px;padding:6px 14px 4px;font-size:22px;white-space:nowrap;flex:none}
@@ -371,6 +372,16 @@ section.view.on{display:block}
 .wlist .wg{color:#8a6a5a;font-size:18px;flex:none}.wlist .wn{font-weight:400;color:var(--deep);flex:none}.wlist .arrow{color:#b0a090;flex:none}
 .wlist li .t{margin-left:auto;color:#b0a090;font-size:15px;flex:none}
 .wlist .empty{color:#aa9a8a;justify-content:center;border:0}
+.wlist .br{display:none}
+@media (max-width:600px){
+  .wlist li{flex-wrap:wrap;row-gap:4px;font-size:18px}
+  .wlist .gr{order:1}.wlist .wg{order:2;font-size:15px}.wlist .wn{order:3}.wlist li .t{order:4}
+  .wlist .br{display:block;order:5;flex-basis:100%;height:0}
+  .wlist li img{order:6;width:36px;height:36px}.wlist .arrow{display:none}
+  .wlist .pz{order:7;flex:1;min-width:0;word-break:keep-all}
+  .wlist li.jackpot-row{padding:12px 10px 10px 38px}.wlist li.jackpot-row .wn{font-size:20px}.wlist li.jackpot-row .crown{font-size:24px;left:6px}
+  .wlist li .t{font-size:13px}
+}
 
 /* modal */
 .modal{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:rgba(40,8,6,.6);padding:16px}
@@ -1034,7 +1045,7 @@ window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 function renderWinners(){
   const li=w=>{const nm=w.nm||(w.who?w.who.replace(/\s*\(.*\)$/,''):E_mask(w.name||'')), g=w.g||((w.who||'').match(/\((.*)\)/)||[])[1]||'';
     const jk=w.grade==='1등';
-    return `<li class="${jk?'first jackpot-row':''}">${jk?'<span class="crown">👑</span><span class="spk s1">✨</span><span class="spk s2">⭐</span><span class="spk s3">✨</span>':''}${w.grade?`<span class="gr">${esc(w.grade)}</span>`:''}${g?`<span class="wg">(${esc(g)})</span>`:''}<b class="wn">${esc(nm)}</b><img src="${imgSrc(w.img)}" alt="" onerror="${IMG_FALLBACK}"><span class="arrow">→</span><span>${esc(w.prize)}</span><span class="t">${esc(w.t.slice(0,11))}</span></li>`};
+    return `<li class="${jk?'first jackpot-row':''}">${jk?'<span class="crown">👑</span><span class="spk s1">✨</span><span class="spk s2">⭐</span><span class="spk s3">✨</span>':''}${w.grade?`<span class="gr">${esc(w.grade)}</span>`:''}${g?`<span class="wg">(${esc(g)})</span>`:''}<b class="wn">${esc(nm)}</b><span class="br"></span><img src="${imgSrc(w.img)}" alt="" onerror="${IMG_FALLBACK}"><span class="arrow">→</span><span class="pz">${esc(w.prize)}</span><span class="t">${esc(w.t.slice(0,11))}</span></li>`};
   const bx=S.wins.filter(w=>w.game==='랜덤박스'), rl=S.wins.filter(w=>w.game==='룰렛');
   $('wlBox').innerHTML=bx.length?bx.map(li).join(''):'<li class="empty">아직 당첨자가 없어요. 첫 주인공이 되어 봐!</li>';
   $('wlRoul').innerHTML=rl.length?rl.map(li).join(''):'<li class="empty">아직 당첨 소식이 없어요!</li>';
