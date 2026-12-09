@@ -425,10 +425,10 @@ function doPost(e) {
     if (req.action === 'login' || req.action === 'state') {
       res.state = E_state(db, E_findUser(db, req.name, req.pw));
     } else if (req.action === 'order') {
-      res.result = E_order(db, req, now); saveDB_(db); writeStock_(db);
+      res.result = E_order(db, req, now); if (!res.result.demo) { saveDB_(db); writeStock_(db); }
       res.state = E_state(db, E_findUser(db, req.name, req.pw));
     } else if (req.action === 'play') {
-      res.result = E_play(db, req, now, Math.random); saveDB_(db); writeStock_(db);
+      res.result = E_play(db, req, now, Math.random); if (!res.result.demo) { saveDB_(db); writeStock_(db); }
       res.state = E_state(db, E_findUser(db, req.name, req.pw));
     } else if (req.action === 'letter') {
       res.result = E_letter(db, req, now); saveDB_(db);
@@ -807,7 +807,7 @@ function styleUserTab_(sh, T) {
 /** 학생 명단 탭: 새 학생에게 비밀번호를 만들고, 초기 포인트가 바뀌면 남은 포인트에 반영해요. 명단을 고치면 자동으로 실행돼요. */
 function 학생명단반영() {
   var lock = LockService.getScriptLock();
-  try { lock.waitLock(25000); } catch (x) { return; }
+  if (!lock.tryLock(5000)) return;   // 사이트 주문·게임이 기다리지 않게 짧게만 기다려요
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     학생탭변경_();
@@ -851,7 +851,12 @@ function 학생명단반영() {
 function 명단반영() { 학생명단반영(); }
 
 /** 줄 삭제처럼 onEdit이 못 잡는 변화도 반영 (꾸미기 실행 시 자동 설치) */
-function onChangeSync(e) { if (e && e.changeType === 'EDIT') return; try { 명단반영(); } catch (x) {} }
+function onChangeSync(e) {
+  // 학생 명단 탭에서 줄을 지웠을 때만 (서식 바꾸기 등으로 계속 실행되면 사이트가 느려져요)
+  if (!e || e.changeType !== 'REMOVE_ROW') return;
+  try { var n = e.source.getActiveSheet().getName(); if (!USER_TABS.some(function(T){ return T.tab === n; })) return; } catch (x) { return; }
+  try { 명단반영(); } catch (x) {}
+}
 function installTriggers_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var ts = ScriptApp.getProjectTriggers();
