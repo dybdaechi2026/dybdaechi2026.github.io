@@ -2,12 +2,12 @@
 var HEADERS = {
   items:  ['ID','카테고리','이름','가격','초기재고','현재고','당일판매수량','당일재고','1인최대','이미지','판매','설명'],
   users:  ['이름','비밀번호','포인트','학년','담임'],
-  orders: ['지급완료','시간','주문번호','이름','상품ID','상품명','수량','단가','금액','주문후포인트','학생코드'],
+  orders: ['지급완료','시간','주문번호','이름','상품ID','상품명','수량','단가','금액','주문후포인트','학생코드','요청ID'],
   box:    ['등급','상품명','이미지','가중치','남은수량','처음수량'],
   roul:   ['칸','표시','상품명','이미지','확률','남은수량'],
-  wins:   ['지급완료','시간','이름','게임','등급','상품명','이미지','학생코드'],
-  letters:['선생님','학생 이름','내용','학년','시간','편지에 쓴 이름','명단 담임','지급포인트','학생코드'],
-  comments:['시간','학년','이름','내용','상태','지급포인트','학생코드'],
+  wins:   ['지급완료','시간','이름','게임','등급','상품명','이미지','학생코드','요청ID'],
+  letters:['선생님','학생 이름','내용','학년','시간','편지에 쓴 이름','명단 담임','지급포인트','학생코드','요청ID'],
+  comments:['시간','학년','이름','내용','상태','지급포인트','학생코드','요청ID'],
   banned: ['금지어']
 };
 // 학생은 USER_TABS (학년별 탭) 에서 읽어요
@@ -413,35 +413,75 @@ function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).se
 
 function doGet() { return json_({ ok: true, msg: 'DYB Christmas Market 연결 성공! 🎄' }); }
 
+/* 시스템 오류(시트 바쁨·시간 초과 등)는 retry:true 로 알려서 사이트가 같은 요청번호로 다시 보내요.
+   같은 요청번호(rid)는 두 번 처리하지 않아요 → 다시 보내도 주문·당첨이 두 번 생기지 않아요. */
+var RID_TABS = { order:'orders', play:'wins', letter:'letters', comment:'comments' };
+function isSysErr_(msg) {
+  return /Exception|Service|timed out|timeout|Too many|too many|limit|Lock|lock|Internal|unavailable|Unexpected|사용 한도|시간 초과|초과되었|서버 오류|일시적|잠시 후 다시|INTERNAL|Address|null|undefined|is not a function|Cannot read/i.test(String(msg));
+}
+function ridCol_(db, k) {
+  var h = db._hdr[k]; if (h.indexOf('요청ID') >= 0) return;
+  db._hdr[k] = ensureCols_(db._sh[k], ['요청ID']);
+}
+/** 이미 처리한 요청이면 그때 결과를 다시 만들어 줘요 */
+function ridReplay_(db, req) {
+  var k = RID_TABS[req.action], rid = String(req.rid || ''); if (!k || !rid) return null;
+  var rows = db[k].filter(function(o){ return String(o['요청ID'] || '') === rid; }); if (!rows.length) return null;
+  if (req.action === 'order') {
+    var total = rows.reduce(function(s, o){ return s + E_num(o['금액']); }, 0);
+    return { orderNo: E_str(rows[0]['주문번호']), total: total, lines: rows.map(function(o){
+      var it = db.items.filter(function(i){ return E_str(i['ID']) === E_str(o['상품ID']); })[0];
+      return { name: E_str(o['상품명']), qty: E_num(o['수량']), img: it ? E_str(it['이미지']) : '' }; }) };
+  }
+  if (req.action === 'play') {
+    var w = rows[0], isRoul = E_str(w['게임']) === '룰렛';
+    var list = isRoul ? db.roul.filter(function(r){ return E_str(r['상품명']); }) : db.box.filter(function(b){ return E_str(b['상품명']); });
+    var idx = -1; list.forEach(function(r, i){ if (idx < 0 && E_str(r['상품명']) === E_str(w['상품명'])) idx = i; });
+    return { index: Math.max(idx, 0), prize: { grade: E_str(w['등급']), name: E_str(w['상품명']), img: E_str(w['이미지']) } };
+  }
+  if (req.action === 'letter') return { reward: E_num(rows[0]['지급포인트']), writer: E_str(rows[0]['편지에 쓴 이름']), teacher: E_str(rows[0]['선생님']) };
+  var c = rows[0]; return E_str(c['상태']) === '자동삭제' ? { bad: true, msg: '나쁜 말이 있어서 댓글이 바로 지워졌어요 🧹 고운 말로 다시 써 줘!' } : { bad: false, reward: E_num(c['지급포인트']) };
+}
+
 function doPost(e) {
   var req;
   try { req = JSON.parse(e.postData.contents); } catch (x) { return json_({ ok:false, err:'잘못된 요청이에요.' }); }
-  var write = ['order','play','letter','comment'].indexOf(req.action) >= 0;
+  var write = !!RID_TABS[req.action], locked = false;
   var lock = LockService.getScriptLock();
   try {
-    if (write) lock.waitLock(25000);
+    if (write) {
+      locked = lock.tryLock(30000);
+      if (!locked) return json_({ ok:false, retry:true, err:'지금 친구들이 많이 몰렸어요! 잠깐만 기다려 줘요 🙏' });
+    }
     var db = loadDB_(), now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM/dd HH:mm:ss'), res = { ok: true };
     try { var P = PropertiesService.getScriptProperties(); if (P.getProperty('stockDay') !== db.today) { writeStock_(db); P.setProperty('stockDay', db.today); } } catch (x) {}
     if (req.action === 'login' || req.action === 'state') {
       res.state = E_state(db, E_findUser(db, req.name, req.pw));
-    } else if (req.action === 'order') {
-      res.result = E_order(db, req, now); if (!res.result.demo) { saveDB_(db); writeStock_(db); }
-      res.state = E_state(db, E_findUser(db, req.name, req.pw));
-    } else if (req.action === 'play') {
-      res.result = E_play(db, req, now, Math.random); if (!res.result.demo) { saveDB_(db); writeStock_(db); }
-      res.state = E_state(db, E_findUser(db, req.name, req.pw));
-    } else if (req.action === 'letter') {
-      res.result = E_letter(db, req, now); saveDB_(db);
-      res.state = E_state(db, E_findUser(db, req.name, req.pw));
-    } else if (req.action === 'comment') {
-      res.result = E_comment(db, req, now); saveDB_(db);
-      res.state = E_state(db, E_findUser(db, req.name, req.pw));
-    } else throw new Error('알 수 없는 요청이에요.');
+      return json_(res);
+    }
+    if (!write) throw new Error('알 수 없는 요청이에요.');
+    var k = RID_TABS[req.action];
+    try { ridCol_(db, k); } catch (x) {}
+    var again = ridReplay_(db, req);
+    if (again) { res.result = again; res.replay = true; }
+    else {
+      var fn = { order: E_order, play: function(d, r, n){ return E_play(d, r, n, Math.random); }, letter: E_letter, comment: E_comment }[req.action];
+      res.result = fn(db, req, now);
+      if (!res.result.demo) {
+        var nk = { orders:'newOrders', wins:'newWins', letters:'newLetters', comments:'newComments' }[k];
+        (db[nk] || []).forEach(function(o){ o['요청ID'] = String(req.rid || ''); });
+        saveDB_(db);
+        // 저장 뒤 정리 작업은 실패해도 학생 결과에는 영향 없게
+        if (req.action === 'order' || req.action === 'play') { try { writeStock_(db); } catch (x) {} }
+      }
+    }
+    try { res.state = E_state(db, E_findUser(db, req.name, req.pw)); } catch (x) { res.state = null; }
     return json_(res);
   } catch (err) {
-    return json_({ ok:false, err: String(err && err.message || err) });
+    var msg = String(err && err.message || err);
+    return json_({ ok:false, retry: isSysErr_(msg), err: isSysErr_(msg) ? '시트가 잠깐 바빠요. 다시 시도할게요!' : msg });
   } finally {
-    if (write) { try { lock.releaseLock(); } catch (x) {} }
+    if (locked) { try { lock.releaseLock(); } catch (x) {} }
   }
 }
 

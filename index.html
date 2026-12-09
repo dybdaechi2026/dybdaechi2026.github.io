@@ -774,7 +774,7 @@ footer{position:relative;z-index:2;margin-top:70px}
 
 <div id="loading"><div class="ld"><img src="img/xmas/chick.webp" alt=""><span id="ldTxt">산타가 확인 중...</span></div></div>
 
-<script src="shared.js?v=48"></script>
+<script src="shared.js?v=49"></script>
 <script>
 /* ===== 설정: 구글 Apps Script 웹 앱 주소를 넣으면 시트와 실시간 연결돼요 ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbw-Gk3JwXC0E9ldyiBrsvX7HsDqRmU7s8WCZiZnNBBBd-a_rMvbjDk_Ze3HpQ5E1y6b/exec';
@@ -838,15 +838,33 @@ async function api(action,extra={}){
       return JSON.parse(JSON.stringify(res));
     }catch(e){return {ok:false,err:e.message}}
   }
+  // 실제 시트: 같은 요청번호로 몇 번까지 다시 시도해요 (같은 번호는 시트가 한 번만 처리해요)
+  if(WRITE_ACT[action]&&!req.rid) req.rid=newRid();
+  for(let k=0;k<5;k++){
+    if(k>0){ if($('loading').classList.contains('on')) $('ldTxt').textContent='시트가 바빠서 다시 시도하는 중이에요... ('+k+')'; await sleep(1200*k); }
+    const r=await apiOnce(req);
+    if(r.ok){
+      if(!r.state&&action!=='state'&&action!=='login'){ for(let t=0;t<3&&!r.state;t++){ const s2=await apiOnce({action:'state',name:req.name,pw:req.pw}); if(s2.ok) r.state=s2.state; else await sleep(800); } }
+      return r;
+    }
+    if(!r.retry) return r;
+  }
+  return {ok:false,timeout:true,err:'시트가 너무 바빠요 😢 조금 뒤에 다시 해 주세요! (포인트·참가권은 그대로예요)'};
+}
+const WRITE_ACT={order:1,play:1,letter:1,comment:1};
+function newRid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,9); }
+async function apiOnce(req){
   try{
-    const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),45000);
+    const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),40000);
     let r; try{ r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(req),signal:ctl.signal}); } finally{ clearTimeout(to); }
-    const txt=await r.text(); let j0; try{ j0=JSON.parse(txt); }catch(pe){ return {ok:false,err:/accounts\.google|로그인|Sign in|권한|authoriz/i.test(txt)?'시트 코드 권한 확인이 필요해요. 선생님께 알려 주세요! (Apps Script에서 꾸미기 실행 → 허용)':'시트 연결에 문제가 있어요. 선생님께 알려 주세요!'}; }
-    r={json:async()=>j0};
-    const j=await r.json();
+    const txt=await r.text(); let j;
+    try{ j=JSON.parse(txt); }catch(pe){
+      if(/accounts\.google|Sign in|authoriz|권한/i.test(txt)) return {ok:false,err:'시트 코드 권한 확인이 필요해요. 선생님께 알려 주세요!'};
+      return {ok:false,retry:true,err:'시트 연결이 잠깐 끊겼어요'};   // 구글 쪽 오류 페이지 → 다시 시도
+    }
     if(!j.ok&&/알 수 없는 요청/.test(j.err||'')) j.err='시트 코드가 예전 버전이에요. 선생님께 "새 버전 배포"를 부탁해 주세요!';
     return j;
-  }catch(e){return {ok:false,timeout:true,err:e.name==='AbortError'?'시트가 너무 오래 대답이 없어요 😢 잠시 후 다시 눌러 주세요!':'인터넷 연결을 확인해 주세요! ('+e.message+')'}}
+  }catch(e){ return {ok:false,retry:true,err:e.name==='AbortError'?'시트가 오래 대답이 없어요':'인터넷 연결을 확인해 주세요!'}; }
 }
 /* 응답이 늦게 끊겼어도 실제로 돌려졌으면 그 결과를 보여 줘요 (참가권만 사라지는 일 방지) */
 async function recoverPlay(game, before){
@@ -987,10 +1005,13 @@ function renderCart(){
 $('clearCart').onclick=()=>{ if(!Object.keys(cart).length) return; cart={}; renderShop(); renderCart(); $('cartMsg').textContent='장바구니를 비웠어요 🧹'; };
 $('cartFab').onclick=()=>{renderCart();$('drawer').classList.add('on')};
 $('drawerX').onclick=$('drawerDim').onclick=()=>$('drawer').classList.remove('on');
+let lastOrd={key:'',rid:'',t:0};
 $('orderBtn').onclick=async()=>{
   const lines=Object.entries(cart).map(([id,qty])=>({id,qty}));
+  const key=JSON.stringify(lines); if(lastOrd.key!==key||Date.now()-lastOrd.t>180000) lastOrd={key,rid:newRid(),t:Date.now()};
   loading(true,'주문을 넣고 있어요...');
-  const r=await api('order',{cart:lines}); loading(false);
+  const r=await api('order',{cart:lines,rid:lastOrd.rid}); loading(false);
+  if(r.ok) lastOrd={key:'',rid:'',t:0};
   if(!r.ok){$('cartMsg').textContent=r.err; if(r.state) applyState(r.state); else refresh(); return}
   cart={}; applyState(r.state); $('drawer').classList.remove('on');
   showModal(`<img class="peek" src="img/xmas/rabbit.webp" alt=""><div class="tada">주문 완료! 🎉</div>
@@ -1211,7 +1232,9 @@ $('letterForm').addEventListener('submit',async e=>{
   if(Array.from(text).length<10){$('lMsg').textContent='편지를 조금만 더 길게 써 줄래? (10글자 이상) ✏️';return}
   if(E_bad(text+' '+writer+' '+teacher)){$('lMsg').textContent='고운 말로 다시 써 줄래? 🙏';return}
   $('lMsg').textContent=''; $('lSend').disabled=true; loading(true,'편지를 배달하는 중... 📮');
-  const r=await api('letter',{text,writer,teacher}); loading(false); $('lSend').disabled=false;
+  const lk=text+'|'+writer+'|'+teacher; if(lastLet.key!==lk) lastLet={key:lk,rid:newRid()};
+  const r=await api('letter',{text,writer,teacher,rid:lastLet.rid}); loading(false); $('lSend').disabled=false;
+  if(r.ok) lastLet={key:'',rid:''};
   if(!r.ok){$('lMsg').textContent=r.err; return}
   $('letterForm').classList.add('flyaway');
   setTimeout(()=>{ $('letterForm').classList.remove('flyaway'); $('lText').value=''; $('lTeacher').value=''; $('lLen').textContent='0'; applyState(r.state);
@@ -1221,6 +1244,7 @@ $('letterForm').addEventListener('submit',async e=>{
       <button class="btn red ok" data-close>확인</button>`,true);
     burst(innerWidth/2,innerHeight/2,150); },900);
 });
+let lastLet={key:'',rid:''};
 $('cForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const text=$('cText').value.trim(); if(!text) return;
