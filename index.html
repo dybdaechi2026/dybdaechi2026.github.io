@@ -138,8 +138,10 @@ header.top::after{content:"";position:absolute;left:0;right:0;bottom:-19px;heigh
 @media (max-width:640px){.top-title .date{font-size:15px;white-space:nowrap;padding:3px 12px 1px}.top-title h2{-webkit-text-stroke:2px var(--line)}.top-title h2 .l2{font-size:clamp(28px,8.6vw,40px);white-space:normal}.prop{width:20vw}.top-in{align-items:center}}
 
 .wallet{max-width:1100px;margin:30px auto 0;padding:0 14px;position:relative;z-index:3}
-.wallet-in{background:var(--cream);border:3px solid var(--line);border-radius:24px;box-shadow:0 5px 0 var(--line);display:flex;align-items:center;gap:10px;padding:12px 16px;flex-wrap:nowrap}
+.wallet-in{background:var(--cream);border:3px solid var(--line);border-radius:24px;box-shadow:0 5px 0 var(--line);display:flex;align-items:center;gap:8px;padding:12px 14px;flex-wrap:wrap;row-gap:8px}
 .wallet .me span{white-space:nowrap}
+.wallet .btn.small,.wallet .preview-badge,.wallet .chip{white-space:nowrap;flex:none}
+.wallet .wbtns{display:flex;gap:5px;flex:none;margin-left:auto}.wallet .wbtns .btn.small{font-size:15px;padding:6px 9px 4px}
 @media (max-width:1100px){.wallet-in{flex-wrap:wrap}}
 .wallet .me{display:flex;align-items:center;gap:6px;font-size:28px;flex:none}
 .wallet .me img{width:56px;height:56px;object-fit:contain}
@@ -231,9 +233,7 @@ section.view.on{display:block}
 .poolbtn:active{transform:translateY(3px);box-shadow:none}
 .pool-top{display:flex;align-items:flex-end;justify-content:center;gap:4px;margin-top:-6px}
 .pool-ch{width:120px;animation:bob 2.2s infinite}
-.pool-say{position:relative;white-space:nowrap;background:#fff;border:3px solid var(--line);border-radius:18px;padding:8px 14px 6px;font-size:22px;margin-bottom:60px}
-.pool-say::before{content:"";position:absolute;left:-13px;bottom:12px;border:8px solid transparent;border-right:12px solid var(--line)}
-.pool-say::after{content:"";position:absolute;left:-8px;bottom:14px;border:6px solid transparent;border-right:9px solid #fff}
+.pool-say{position:relative;white-space:nowrap;background:#fff;border:3px solid var(--line);border-radius:22px;padding:9px 18px 7px;font-family:'Jua',sans-serif;font-weight:700;font-size:23px;margin-bottom:60px;box-shadow:0 4px 0 var(--line)}
 .pool-cards{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 10px;flex-wrap:wrap}
 .pool-cards .pc{background:#fff;border:3px solid var(--line);border-radius:20px;box-shadow:0 4px 0 var(--line);padding:10px 12px 8px;width:140px;text-align:center}
 .pool-cards .pc img{width:96px;height:96px;object-fit:contain;margin:0 auto 4px}
@@ -598,8 +598,7 @@ footer{position:relative;z-index:2;margin-top:70px}
       <span class="chip">🎡 룰렛 <b id="wRoul">0</b>장</span>
       <span class="sp"></span>
       <span class="preview-badge" id="pvBadge" hidden>미리보기 모드</span>
-      <button class="btn small" id="myOrdersBtn">📋 내 주문</button>
-      <button class="btn small" id="logoutBtn">나가기</button>
+      <span class="wbtns"><button class="btn small" id="myOrdersBtn">📋 내 주문</button><button class="btn small" id="myWinsBtn">🏆 당첨기록</button><button class="btn small" id="logoutBtn">나가기</button></span>
     </div>
   </div>
 
@@ -619,22 +618,20 @@ footer{position:relative;z-index:2;margin-top:70px}
         <div class="rule">
           <h3>Notice <small>상품 구매 시 유의사항</small></h3>
           <ol>
-            <li>룰렛 참가권은 <em>2개</em>, 랜덤박스 참가권은 <em>1개</em>까지만 구매 가능!</li>
-            <li>면제권은 <em>종류별로 1장씩만</em> 구매 가능<span class="note">(선생님 사인 없는 쿠폰은 사용 불가!)</span></li>
-            <li>수량이 없는 물품은 구매할 수 없으니, 원하는 물품은 <em>빠르게</em> 구매하기!</li>
-            <li>물건을 고르면 장바구니에서 <em>[주문하기]</em>를 누르고, <em>주문번호</em>를 기억하기</li>
+            <li>게임 티켓은 <em>1개까지만</em> 구매 가능. 구매 후 <em>[룰렛게임]</em> <em>[랜덤박스]</em>에서 사용해주세요!</li>
+            <li>모든 물품은 <em>종류별로 1장씩만</em> 구매 가능해요. 면제권은 꼭 <em>선생님 허락</em>을 받고 사용해주세요.</li>
+            <li>수량이 없는 물품은 구매할 수 없으니 원하는 물품은 <em>빠르게</em> 구매하기!</li>
+            <li>물건을 고르면 장바구니에서 <em>[주문하기]</em>를 누르고 주문하고, <em>주문 내역</em>을 기억하거나 캡처하기!</li>
           </ol>
           <img class="mascot" src="img/xmas/whale_books.webp" alt="">
         </div>
         <div class="rule">
           <h3>Promise <small>마켓 약속</small></h3>
           <ol>
-            <li>구매할 물품 <em>미리 정해오기</em></li>
-            <li>모든 물품은 종류별로 <em>하나씩만</em> 구매할 수 있어요.</li>
-            <li>주문하고 <em>주문번호</em>를 선생님께 보여주기</li>
-            <li>게임은 <em>선생님과 같이</em> 하고 상품 받기</li>
-            <li class="nowrap">댓글·편지에는 <em>바르고 고운 말</em>만 사용하기</li>
-            <li>면제권은 다른 사람에게 <em>양도 불가능</em><br>(간식은 가능)</li>
+            <li>물건은 꼭 <em>12월 16일 전까지</em> 구매하기 <span class="note">(16일이 지나면 남은 물건이 없을 수도 있어요!)</span></li>
+            <li>게임은 참가권을 구매하고 <em>[룰렛게임]</em> <em>[랜덤박스]</em>에서 사용하고, 경품은 <em>구매한 상품을 받을 때</em> 같이 받을 수 있어요.</li>
+            <li>댓글과 편지를 작성하면 <em>추가 포인트</em>를 받을 수 있어요. <span class="note">(바르고 고운 말만 사용해주세요!)</span></li>
+            <li>간식은 친구들과 나눠 먹어도 되지만, 면제권은 <em>양도 불가능</em>해요.</li>
           </ol>
           <img class="mascot" src="img/xmas/turtle_happy.webp" alt="">
         </div>
@@ -761,7 +758,7 @@ footer{position:relative;z-index:2;margin-top:70px}
 
 <div id="loading"><div class="ld"><img src="img/xmas/chick.webp" alt=""><span id="ldTxt">산타가 확인 중...</span></div></div>
 
-<script src="shared.js?v=41"></script>
+<script src="shared.js?v=44"></script>
 <script>
 /* ===== 설정: 구글 Apps Script 웹 앱 주소를 넣으면 시트와 실시간 연결돼요 ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbw-Gk3JwXC0E9ldyiBrsvX7HsDqRmU7s8WCZiZnNBBBd-a_rMvbjDk_Ze3HpQ5E1y6b/exec';
@@ -798,12 +795,12 @@ function mockInit(){
   mockDB.wins.push({'시간':'12/17 09:40:00','이름':'정도윤','게임':'랜덤박스','등급':'1등','상품명':'배달의 민족 3만원권','이미지':'baemin','학생코드':''});
   mockDB.box[0]['남은수량']=2;
 
-  mockDB.pools={'이브의 랜덤 짭짤 과자':['차카니','꼬꼬스낵'],'와비의 랜덤 달콤 과자':['초코 팅촉','꾀돌이'],'디비의 랜덤 사탕과 젤리':['하리보','새콤짱'],'꼬미의 랜덤 연필':['크리스마스 연필','DYB 연필'],'포스의 랜덤 지우개':['치이카와','짱구','DYB']};
+  mockDB.pools={'이브의 랜덤 짭짤 과자':['차카니','꼬꼬스낵'],'와비의 랜덤 달콤 과자':['초코 팅촉','꾀돌이'],'디비의 랜덤 젤리':['하리보','새콤짱'],'꼬미의 랜덤 연필':['크리스마스 연필','DYB 연필'],'포스의 랜덤 지우개':['치이카와','DYB']};
   mockDB.users.forEach((u,i)=>{u['학년']=['4학년','5학년','6학년'][i%3];u['담임']=['박','최','이'][i%3]+'선생'});
   [['이서연','떡볶이가 진짜 맛있었어요!! 또 해 주세요 🌶️'],['박지호','선생님들 항상 감사합니다 ❤️'],['최하은','룰렛 돌리는 거 너무 재밌어요ㅎㅎ']].forEach(([n,t],k)=>
     mockDB.comments.push({'시간':`12/17 10:1${k}:00`,'학년':'','이름':n,'내용':t,'상태':'','학생코드':''}));
   // a few sample winners so the list isn't empty in preview
-  [['이서연','랜덤박스','4등','디비의 랜덤 사탕과 젤리','snack_a'],['박지호','룰렛','','떡볶이','tteok'],['최하은','랜덤박스','3등','크리스마스 연필','pencil']].forEach(([n,g,gr,p,i],k)=>{
+  [['이서연','랜덤박스','4등','디비의 랜덤 젤리','snack_a'],['박지호','룰렛','','떡볶이','tteok'],['최하은','랜덤박스','3등','크리스마스 연필','pencil']].forEach(([n,g,gr,p,i],k)=>{
     mockDB.wins.push({'시간':`12/17 10:0${k}:00`,'이름':n,'게임':g,'등급':gr,'상품명':p,'이미지':i});
     mockDB.orders.push({'시간':'12/17 09:58:00','주문번호':'D00000'+k,'이름':n,'상품ID':g==='룰렛'?'ticket_roul':'ticket_box','상품명':'참가권','수량':1,'단가':1000,'금액':1000,'주문후포인트':9000});
     const u=mockDB.users.find(x=>x['이름']===n); u['포인트']=9000;
@@ -840,10 +837,10 @@ function loading(on,txt){ $('loading').classList.toggle('on',!!on); if(txt) $('l
 /* ================= state ================= */
 let me={name:'',pw:''}, S=null, cart={};
 const CATMETA={
-  '참가권':{t:'Game Tickets',d:'룰렛·랜덤박스·가위바위보 참가권',ch:'chick',say:'룰렛 2개 · 랜덤박스 1개까지!'},
+  '참가권':{t:'Game Tickets',d:'룰렛·랜덤박스·가위바위보 참가권',ch:'chick',say:'가위바위보는 선생님과 교실에서!'},
   '쿠폰':{t:'Coupons',d:'숙제·시험 면제권 (종류별 1장씩!)',ch:'cat_fish',say:'선생님 허락 받고 사용해줘!'},
   '간식':{t:'Snack',d:'이브·와비·디비가 준비한 랜덤 간식!',ch:'hamster_magni',say:'돋보기를 눌러서 뭐가 들었는지 보세요!'},
-  '굿즈':{t:'Christmas Goods',d:'반짝반짝 크리스마스 굿즈',ch:'turtle',say:'50개 한정 판매!'},
+  '굿즈':{t:'Christmas Goods',d:'반짝반짝 크리스마스 굿즈',ch:'turtle',say:'100개 한정 판매!'},
   '기타':{t:'Special Gifts',d:'특별한 크리스마스 선물',ch:'whale',say:'이건 뭘까? 궁금하지?'},
   '문구':{t:'Stationery',d:'귀여운 크리스마스 문구',ch:'rabbit_flower',say:'크리스마스 문구 GET!'},
 };
@@ -907,7 +904,7 @@ document.addEventListener('click',e=>{
     let list=((S.pools||{})[nm]||[]).slice(); const samp=SAMPLE_POOL[nm];
     if(samp && (!list.length || list.every(x=>/미정|과자 [AB]/.test(x)))) list=samp.map(x=>x.n);
     const pics=list.map((x,i)=>poolPic(x)||(samp?samp[i%samp.length].img:''));
-    showModal(`<div class="pool-top"><img class="pool-ch" src="img/xmas/hamster_magni.webp" alt=""><div class="pool-say hand">${snack?'무슨 간식이 들어있을까?':'무엇이 들어있을까?'}</div></div>
+    showModal(`<div class="pool-top"><img class="pool-ch" src="img/xmas/hamster_magni.webp" alt=""><div class="pool-say">${snack?'무슨 간식이 들어있을까?':'무엇이 들어있을까?'}</div></div>
       <div class="rname" style="font-size:26px;margin-top:4px">${esc(nm)}</div>
       <div class="pool-cards">${list.map((x,i)=>`${i?'<span class="or">or</span>':''}<div class="pc">${pics[i]?`<img src="${pics[i]}" alt="">`:''}<b>${esc(x)}</b></div>`).join('')}</div>
       <p class="who" style="font-size:20px;color:#5a3b2e"><b style="color:var(--red)">${list.map(esc).join('</b>, <b style="color:var(--red)">')}</b> 중에 하나를 받아요! 🎁</p>
@@ -959,6 +956,14 @@ $('myOrdersBtn').onclick=()=>{
     <button class="btn red ok" data-close>닫기</button>`);
 };
 
+$('myWinsBtn').onclick=()=>{
+  const w=S.myWins||[];
+  showModal(`<img class="peek" src="img/xmas/chick.webp" alt=""><div class="tada" style="font-size:34px">🏆 내 당첨기록</div>
+    <ul class="olist">${w.length?w.map(x=>`<li><img src="${imgSrc(x.img)}" alt="" onerror="${IMG_FALLBACK}">${esc(x.prize)}<span class="r">${esc(x.game)}${x.grade?' '+esc(x.grade):''} · ${esc(x.t)}</span></li>`).join(''):'<li style="justify-content:center;color:#aaa">아직 당첨된 상품이 없어요</li>'}</ul>
+    <p class="who" style="font-size:18px">경품은 구매한 상품을 받을 때 같이 받아요! 🎁</p>
+    <button class="btn red ok" data-close>닫기</button>`);
+};
+
 function renderPopular(){
   const P=S.popular||[], medal=['🥇','🥈','🥉'];
   $('popular').innerHTML=`<div class="pop-head"><span class="fire">🔥</span> 지금 인기 상품 <b>TOP 3</b> <span class="fire">🔥</span></div>
@@ -969,7 +974,7 @@ function renderPopular(){
 const SAMPLE_POOL={
   '이브의 랜덤 짭짤 과자':[{n:'차카니',img:'img/items/pool_chakani.webp?v=35'},{n:'꼬꼬스낵',img:'img/items/pool_kkokko.webp?v=35'}],
   '와비의 랜덤 달콤 과자':[{n:'초코 팅촉',img:'img/items/pool_tingchok.webp?v=35'},{n:'꾀돌이',img:'img/items/pool_kkoedol.webp?v=35'}],
-  '디비의 랜덤 사탕과 젤리':[{n:'하리보',img:'img/items/pool_haribo.webp?v=35'},{n:'새콤짱',img:'img/items/pool_saekom.webp?v=35'}]
+  '디비의 랜덤 젤리':[{n:'하리보',img:'img/items/pool_haribo.webp?v=35'},{n:'새콤짱',img:'img/items/pool_saekom.webp?v=35'}]
 };
 const POOL_ART={'차카니':'pool_chakani','꼬꼬':'pool_kkokko','팅촉':'pool_tingchok','꾀돌':'pool_kkoedol','하리보':'pool_haribo','새콤':'pool_saekom'};
 function poolPic(x){ const k=Object.keys(POOL_ART).find(k=>x.includes(k)); return k?`img/items/${POOL_ART[k]}.webp${IMG_V}`:''; }
@@ -1105,7 +1110,7 @@ document.fonts&&document.fonts.load('41px Jua').then(()=>{ if(!spinning) drawWhe
 function setRot(){wc.style.transform=`rotate(${rot}deg)`}
 $('spinBtn').onclick=async function(){
   if(spinning) return;
-  if(S.user.tickets.roul<1){ $('roulMsg').innerHTML='룰렛 참가권이 없어요! <a href="#shop" style="color:var(--green)">마켓에서 참가권 사러 가기 →</a>'; noticeModal('🎟️ 참가권이 없어요!','룰렛 참가권을 마켓에서 먼저 사 주세요.<br>(1인 2장까지)',true); return; }
+  if(S.user.tickets.roul<1){ $('roulMsg').innerHTML='룰렛 참가권이 없어요! <a href="#shop" style="color:var(--green)">마켓에서 참가권 사러 가기 →</a>'; noticeModal('🎟️ 참가권이 없어요!','룰렛 참가권을 마켓에서 먼저 사 주세요.<br>(1인 1장까지)',true); return; }
   spinning=true; this.disabled=true; $('roulMsg').textContent='';
   let result=null, done=false;
   api('play',{game:'roul'}).then(r=>{result=r;});

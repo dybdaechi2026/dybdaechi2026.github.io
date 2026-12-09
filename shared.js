@@ -10,7 +10,13 @@ var HEADERS = {
   comments:['시간','학년','이름','내용','상태','지급포인트','학생코드'],
   banned: ['금지어']
 };
-var TAB_NAMES = {items:'물품',users:'학생',orders:'주문',box:'랜덤박스',roul:'룰렛',wins:'당첨기록',letters:'편지',comments:'댓글',banned:'금지어'};
+// 학생은 USER_TABS (학년별 탭) 에서 읽어요
+var TAB_NAMES = {items:'물품',orders:'주문',box:'랜덤박스',roul:'룰렛',wins:'당첨기록',letters:'편지',comments:'댓글',banned:'금지어'};
+var USER_TABS = [{tab:'학생 명단 [4-5학년]', grades:['4학년','5학년'], color:'#ff8a65'},
+                 {tab:'학생 명단 [6학년]', grades:['6학년'], color:'#ba68c8'},
+                 {tab:'테스트 학생', grades:null, color:'#9e9e9e', test:true}];
+var U_HDR = ['학년','담임 선생님','학생 이름','초기 포인트','남은 포인트','비밀번호','추가 포인트','반영포인트'];
+var POINT_CAP = 25000;      // 학생이 쓸 수 있는 최대 포인트 (넘는 부분은 '추가 포인트'로 표시만)
 var LETTER_POINTS = 1000;   // 편지 한 번에 주는 포인트
 var LETTER_MAX = 1;         // 포인트를 받을 수 있는 편지 수 (1인)
 var COMMENT_MAX = 1;        // 1인 댓글 최대 개수
@@ -20,7 +26,7 @@ var SEED_ITEM_COLS = ['ID','카테고리','이름','가격','재고','1인최대
 var SEED = {
   items: [
     ['ticket_box','참가권','랜덤박스 참가권',1000,100,1,'ticket_box','Y'],
-    ['ticket_roul','참가권','룰렛 게임 참가권',1000,100,2,'ticket_roul','Y'],
+    ['ticket_roul','참가권','룰렛 게임 참가권',1000,100,1,'ticket_roul','Y'],
     ['ticket_rps','참가권','선생님과 가위바위보 참가권',500,100,1,'ticket_rps','Y','선생님과 가위바위보를 해서 이기면 특별 간식 제공!'],
     ['cp_word','쿠폰','단어커트 +5',2500,100,1,'cp_word','Y',''],
     ['cp_oral','쿠폰','구두 면제권',3000,100,1,'cp_oral','Y',''],
@@ -29,7 +35,7 @@ var SEED = {
     ['cp_all','쿠폰','전체 숙제 면제권',15000,100,1,'cp_all','Y',''],
     ['snack_b','간식','이브의 랜덤 짭짤 과자',1500,100,'','snack_b','Y','이브가 고른 짭짤한 과자 중 하나를 랜덤으로 받아요!'],
     ['snack_c','간식','와비의 랜덤 달콤 과자',1500,100,'','snack_c','Y','와비가 고른 달콤한 과자 중 하나를 랜덤으로 받아요!'],
-    ['snack_a','간식','디비의 랜덤 사탕과 젤리',500,100,'','snack_a','Y','디비가 고른 사탕 또는 젤리 중 하나를 랜덤으로 받아요!'],
+    ['snack_a','간식','디비의 랜덤 젤리',500,100,'','snack_a','Y','디비가 고른 사탕 또는 젤리 중 하나를 랜덤으로 받아요!'],
     ['charpen','문구','크리스마스 4색 볼펜',5000,100,'','charpen','Y',''],
     ['pencil_rand','문구','꼬미의 랜덤 연필',3000,100,'','pencil_rand','Y','꼬미가 고른 크리스마스 연필 or DYB 연필 중 하나를 랜덤으로 받아요!'],
     ['highlighter','문구','형광펜',3000,100,'','highlighter','Y',''],
@@ -40,7 +46,7 @@ var SEED = {
     ['squishy','굿즈','크리스마스 스쿼시',4000,100,'','squishy','Y',''],
     ['keyring','굿즈','크리스마스 키링',2000,100,'','keyring','Y',''],
     ['xmas_candy','굿즈','크리스마스 사탕',1000,100,'','lollipop','Y',''],
-    ['eraser_gacha','문구','포스의 랜덤 지우개',3000,100,'','eraser_gacha','Y','포스가 고른 치이카와 or 짱구 or DYB 지우개 중 하나를 랜덤으로 받아요!'],
+    ['eraser_gacha','문구','포스의 랜덤 지우개',3000,100,'','eraser_gacha','Y','포스가 고른 치이카와 or DYB 지우개 중 하나를 랜덤으로 받아요!'],
     ['candy','간식','캔디 (담라)',0,100,'','damla','숨김','랜덤박스 7등 경품 (사이트 판매 X)']
   ],
   users: [
@@ -61,7 +67,7 @@ var SEED = {
   // 칸, 표시(룰렛 글자), 상품명(시트·당첨 기록), 이미지(비우면 글자만 + 작은 칸), 확률(%), 남은수량
   roul: [
     [1,'랜덤 연필','꼬미의 랜덤 연필','pencil_rand',10,100],
-    [2,'랜덤 사탕','디비의 랜덤 사탕과 젤리','snack_a',10,100],
+    [2,'랜덤 사탕','디비의 랜덤 젤리','snack_a',10,100],
     [3,'랜덤 달콤과자','와비의 랜덤 달콤 과자','snack_c',10,100],
     [4,'구두 면제권','구두 면제권','cp_oral',10,100],
     [5,'재시험 면제권','재시험 면제권','cp_retest',10,100],
@@ -77,12 +83,26 @@ function E_num(v){ var n = Number(v); return isNaN(n) ? 0 : n; }
 function E_str(v){ return v === null || v === undefined ? '' : String(v).trim(); }
 function E_mark(o,k){ (o._dirty = o._dirty || []).indexOf(k) < 0 && o._dirty.push(k); }
 // 참가권 3종만 '1인최대'대로, 나머지 모든 물품은 종류별 1개까지
-// 1인 구매 제한 (시트 '1인최대' 값과 상관없이 고정): 룰렛 참가권 2개, 나머지 모두(랜덤박스·가위바위보·면제권 포함) 1개
-var LIMIT_FIXED = {ticket_box:1, ticket_roul:2};
+// 1인 구매 제한 (시트 '1인최대' 값과 상관없이 고정): 전부 1개
+var LIMIT_FIXED = {};   // 모든 물품(참가권 포함) 종류별 1개
 function E_limit(i){ return LIMIT_FIXED[E_str(i['ID'])] || 1; }
 function E_hidden(i){ return E_str(i['판매']) === '숨김'; }
 function E_onSale(i){ var s = E_str(i['판매']).toUpperCase(); return s !== 'N' && s !== '숨김' && E_str(i['ID']) !== ''; }
 var ROUL_AGAIN = '한번 더', ROUL_MISS = '꽝';
+var PRIZE_FREE = {'꽝':1, '한번 더':1};   // 수량 제한 없는 칸
+/** 게임 상품과 같은 이름의 [물품]을 찾아요. 있으면 그 물품 재고를 같이 써요 (따로 수량 X) */
+function E_prizeItem(db, row){
+  var nm = E_str(row['상품명']); if (!nm || PRIZE_FREE[nm]) return null;
+  db._pi = db._pi || {};
+  if (!(nm in db._pi)) db._pi[nm] = db.items.filter(function(i){ return E_str(i['ID']) && E_str(i['이름']) === nm; })[0] || null;
+  return db._pi[nm];
+}
+function E_prizeLeft(db, row){
+  if (PRIZE_FREE[E_str(row['상품명'])]) return { left: 9999, init: 9999, free: true };
+  var it = E_prizeItem(db, row);
+  if (it) { var st = E_stock(db, it); return { left: st.cur, init: Math.max(E_num(it['초기재고']), st.cur), item: it }; }
+  var l = E_num(row['남은수량']); return { left: l, init: Math.max(E_num(row['처음수량']), l) };
+}
 
 function E_pw(v){ return E_str(v).replace(/\s/g,'').toUpperCase(); }
 function E_key(u){ return E_str(u['이름']) + '|' + E_pw(u['비밀번호']); }
@@ -114,8 +134,8 @@ function E_state(db, u){
     items: db.items.filter(function(i){ return E_str(i['ID']) !== '' && !E_hidden(i); }).map(function(i){ var id=E_str(i['ID']), st=E_stock(db,i); return { off: !E_onSale(i), prep: E_num(i['가격']) <= 0,
       id:id, cat:E_str(i['카테고리']), name:E_str(i['이름']), price:E_num(i['가격']), stock:st.day, base:st.base,
       limit:E_limit(i), img:E_str(i['이미지']), desc:E_str(i['설명']), mine:E_bought(db,u,id) }; }),
-    box: db.box.filter(function(b){ return E_str(b['상품명']); }).map(function(b){ var l = E_num(b['남은수량']); return {grade:E_str(b['등급']), name:E_str(b['상품명']), img:E_str(b['이미지']), left:l, init:Math.max(E_num(b['처음수량']), l)}; }),
-    roul: db.roul.filter(function(r){ return E_str(r['상품명']); }).map(function(r){ return {name:E_str(r['표시']) || E_str(r['상품명']), full:E_str(r['상품명']), img:E_str(r['이미지']), left:E_num(r['남은수량'])}; }),
+    box: db.box.filter(function(b){ return E_str(b['상품명']); }).map(function(b){ var p = E_prizeLeft(db, b); return {grade:E_str(b['등급']), name:E_str(b['상품명']), img:E_str(b['이미지']), left:p.left, init:p.init}; }),
+    roul: db.roul.filter(function(r){ return E_str(r['상품명']); }).map(function(r){ return {name:E_str(r['표시']) || E_str(r['상품명']), full:E_str(r['상품명']), img:E_str(r['이미지']), left:E_prizeLeft(db, r).left}; }),
     wins: (function(){ var m = function(w){ return {t:E_str(w['시간']), who:E_who(db,w), nm:E_mask(w['이름']), g:E_gradeOf(db,w), game:E_str(w['게임']), grade:E_str(w['등급']), prize:E_str(w['상품명']), img:E_str(w['이미지'])}; };
       var top = db.wins.filter(function(w){ return E_str(w['등급']) === '1등'; }), rest = db.wins.filter(function(w){ var n = E_str(w['상품명']); return n !== ROUL_MISS && n !== ROUL_AGAIN; }).slice(-60).filter(function(w){ return E_str(w['등급']) !== '1등'; });
       return top.reverse().map(m).concat(rest.reverse().map(m)); })(),
@@ -125,6 +145,7 @@ function E_state(db, u){
       .slice(-60).reverse().map(function(c){ return {t:E_str(c['시간']), who:E_who(db,c), text:E_str(c['내용']), mine:E_isMe(c,u)}; }),
     letter: { sent: db.letters.filter(function(l){ return E_isMe(l,u); }).length, max: LETTER_MAX, points: LETTER_POINTS },
     comment: { mine: db.comments.filter(function(c){ return E_isMe(c,u) && E_str(c['상태']) !== '자동삭제'; }).length, max: COMMENT_MAX, points: COMMENT_POINTS },
+    myWins: db.wins.filter(function(w){ var n = E_str(w['상품명']); return E_isMe(w,u) && !PRIZE_FREE[n]; }).slice(-30).reverse().map(function(w){ return {t:E_str(w['시간']), game:E_str(w['게임']), grade:E_str(w['등급']), prize:E_str(w['상품명']), img:E_str(w['이미지'])}; }),
     myOrders: db.orders.filter(function(o){ return E_isMe(o,u); }).slice(-30).reverse().map(function(o){ return {t:E_str(o['시간']), no:E_str(o['주문번호']), name:E_str(o['상품명']), qty:E_num(o['수량']), sum:E_num(o['금액'])}; })
   };
 }
@@ -163,14 +184,15 @@ function E_play(db, req, now, rand){
   var wk = isRoul ? '확률' : '가중치';
   var useW = !isRoul || list.some(function(r){ return E_str(r['확률']) !== ''; });
   var wt = function(r){ return useW ? E_num(r[wk]) : 1; };
-  list.forEach(function(r,i){ if (E_num(r['남은수량']) > 0 && wt(r) > 0) cand.push(i); });
+  list.forEach(function(r,i){ if (E_prizeLeft(db, r).left > 0 && wt(r) > 0) cand.push(i); });
   if (!cand.length) throw new Error('상품이 모두 소진되었어요. 선생님께 알려 주세요!');
   var idx;
   var tw = cand.reduce(function(s,i){ return s + wt(list[i]); }, 0), x = rand() * tw;
   idx = cand[cand.length-1];
   for (var k = 0; k < cand.length; k++){ x -= wt(list[cand[k]]); if (x < 0){ idx = cand[k]; break; } }
   var row = list[idx];
-  row['남은수량'] = E_num(row['남은수량']) - 1; E_mark(row,'남은수량');
+  var pl = E_prizeLeft(db, row);
+  if (!pl.free && !pl.item) { row['남은수량'] = E_num(row['남은수량']) - 1; E_mark(row,'남은수량'); }   // 물품과 연결된 상품은 물품 재고에서 빠짐
   var w = {'시간':now,'이름':name,'게임':game,'등급':E_str(row['등급']),'상품명':E_str(row['상품명']),'이미지':E_str(row['이미지']),'학생코드':E_key(u)};
   db.wins.push(w); (db.newWins = db.newWins || []).push(w);
   return { index: idx, prize: { grade: E_str(row['등급']), name: E_str(row['상품명']), img: E_str(row['이미지']) } };
@@ -251,11 +273,13 @@ function E_seedItems(){ return SEED.items.map(function(r){ var o = {}; SEED_ITEM
   return HEADERS.items.map(function(k){ return o[k] === undefined ? '' : o[k]; }); }); }
 function E_day(t){ return E_str(t).slice(0,5); }   // '12/17 10:00:00' → '12/17'
 function E_sold(db, id, today){
-  if (!db._soldAll || db._soldN !== db.orders.length) {
-    db._soldAll = {}; db._soldDay = {}; db._soldN = db.orders.length;
-    db.orders.forEach(function(o){ var k = E_str(o['상품ID']), q = E_num(o['수량']);
-      db._soldAll[k] = (db._soldAll[k] || 0) + q;
-      if (E_day(o['시간']) === db.today) db._soldDay[k] = (db._soldDay[k] || 0) + q; });
+  var nKey = db.orders.length + '/' + (db.wins || []).length;
+  if (!db._soldAll || db._soldN !== nKey) {
+    db._soldAll = {}; db._soldDay = {}; db._soldN = nKey;
+    var add = function(k, q, t){ db._soldAll[k] = (db._soldAll[k] || 0) + q; if (E_day(t) === db.today) db._soldDay[k] = (db._soldDay[k] || 0) + q; };
+    db.orders.forEach(function(o){ add(E_str(o['상품ID']), E_num(o['수량']), o['시간']); });
+    // 룰렛·랜덤박스에서 나간 상품도 같은 물품 재고에서 빠져요
+    (db.wins || []).forEach(function(w){ var it = E_prizeItem(db, w); if (it) add(E_str(it['ID']), 1, w['시간']); });
   }
   return (today ? db._soldDay[id] : db._soldAll[id]) || 0;
 }
