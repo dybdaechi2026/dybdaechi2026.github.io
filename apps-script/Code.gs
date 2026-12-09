@@ -60,7 +60,7 @@ var SEED = {
     ['3등','이브의 랜덤 짭짤 과자','snack_b',10,100,100],
     ['4등','크리스마스 사탕','lollipop',10,100,100],
     ['5등','재시험 면제권','cp_retest',10,100,100],
-    ['6등','랜덤 필기구','stationery_rand',10,100,100],
+    ['6등','크리스마스 연필','xmas_pencil',10,100,100],
     ['7등','단어커트 +5','cp_word',20,100,100],
     ['8등','담라 젤리','damla',30,100,100]
   ],
@@ -484,6 +484,15 @@ function migrate_(ss) {
     var v = t.getRange(2, col+1, t.getLastRow()-1, 1).getValues();
     v.forEach(function(r, i){ var id = OLDNM[String(r[0]).trim()]; if (id) t.getRange(i+2, col+1).setValue(NEWNM[id]); });
   });
+  // 2-3) 랜덤박스 6등: 랜덤 필기구 → 크리스마스 연필
+  (function(){
+    var t = ss.getSheetByName(TAB_NAMES.box); if (!t || t.getLastRow() < 2) return;
+    var th = t.getRange(1,1,1,t.getLastColumn()).getValues()[0].map(function(x){ return String(x).trim(); });
+    var nc = th.indexOf('상품명'), mc = th.indexOf('이미지'); if (nc < 0) return;
+    t.getRange(2, 1, t.getLastRow()-1, th.length).getValues().forEach(function(r, i){
+      if (String(r[nc]).trim() === '랜덤 필기구') { t.getRange(i+2, nc+1).setValue('크리스마스 연필'); if (mc >= 0) t.getRange(i+2, mc+1).setValue('xmas_pencil'); }
+    });
+  })();
   // 2-2) 지우개 설명에서 짱구 빼기
   (function(){
     var t = ss.getSheetByName(TAB_NAMES.items); if (!t || t.getLastRow() < 2) return;
@@ -978,7 +987,7 @@ function 꾸미기() {
     ['','초기 포인트는 최대 25,000까지 쓸 수 있고, 넘는 부분은 [추가 포인트]에 표시만 돼요. 숫자를 나중에 올리면 그만큼 추가 지급돼요. 정렬은 제목줄의 ▼(필터)에서! 오른쪽 위에 총 학생·참여·미참여 수가 나와요.'],
     ['🧪 테스트 학생','숨김 탭이에요. 연습용 계정(비밀번호 1234 등)이 들어 있어요. 집계에는 안 들어가요.'],
     ['🧾 주문','사이트에서 주문하면 자동으로 쌓여요. 학생이 보여주는 주문번호로 찾고(Ctrl+F), 물건을 준 뒤 맨 앞 [지급완료] 칸을 체크하면 그 줄이 회색이 돼요.'],
-    ['🎁 랜덤박스','가중치 = 확률(%). [물품] 탭에 같은 이름이 있는 상품은 그 물품의 남은 재고만큼 나와요 (남은수량 칸은 안 써요). 물품에 없는 상품(배민·랜덤 필기구 등)만 남은수량 칸을 써요.'],
+    ['🎁 랜덤박스','가중치 = 확률(%). [물품] 탭에 같은 이름이 있는 상품은 그 물품의 남은 재고만큼 나와요 (남은수량 칸은 안 써요). 물품에 없는 상품(배민·크리스마스 연필 등)만 남은수량 칸을 써요.'],
     ['🎡 룰렛','칸을 추가·삭제하면 룰렛 칸 수가 자동으로 바뀌어요. 상품 재고는 랜덤박스와 같은 방식이에요 (꽝·한번 더는 무제한).'],
     ['🏆 당첨기록','룰렛·랜덤박스 결과가 자동으로 쌓여요. 상품을 준 뒤 맨 앞 [지급완료] 칸을 체크하세요.'],
     ['💌 편지 / 💬 댓글','편지는 [선생님 / 학생 이름 / 내용] 순서예요. 선생님 칸 ▼ 필터로 내 학생 편지만 볼 수 있어요. 댓글 상태 칸에 "숨김"을 쓰면 사이트에서 사라져요.'],
