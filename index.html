@@ -244,7 +244,8 @@ section.view.on{display:block}
   background-image:radial-gradient(rgba(229,64,58,.12) 2px,transparent 3px);background-size:16px 16px;position:relative}
 .card .pic img{max-height:90%;max-width:90%;object-fit:contain;border-radius:12px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.12))}
 .card .name{font-size:clamp(19px,2.6vw,25px);margin-top:10px;line-height:1.2;min-height:2.4em;display:block;text-align:center;word-break:keep-all;width:100%}
-.tag{display:inline-block;position:relative;background:var(--gold);border:2.5px solid var(--line);border-radius:8px 14px 14px 8px;padding:2px 14px 0 20px;font-size:24px;margin-top:4px}
+.tag{display:inline-block;position:relative;background:var(--gold);border:2.5px solid var(--line);border-radius:8px 14px 14px 8px;padding:2px 14px 0 20px;font-size:24px;margin-top:4px;white-space:nowrap}
+@media (max-width:600px){.grid .card .tag{font-size:clamp(15px,4.4vw,19px);padding:2px 9px 0 16px}.clearcart{margin-right:56px;font-size:13px;white-space:nowrap}.drawer h3{white-space:nowrap;font-size:clamp(20px,6.2vw,28px)}}
 .tag::before{content:"";position:absolute;left:5px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#fff;border:2px solid var(--line)}
 .poolbtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-left:6px;border-radius:50%;background:#fff3b0;border:2.5px solid var(--line);box-shadow:0 3px 0 var(--line);vertical-align:middle;flex:none;padding:0;overflow:hidden;animation:wiggle 1.6s infinite}
 .poolbtn{font-size:22px;background:#fff3b0}
@@ -304,7 +305,7 @@ section.view.on{display:block}
 .drawer .sheet{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(560px,100%);max-height:86vh;background:var(--cream);border:3px solid var(--line);border-bottom:0;border-radius:28px 28px 0 0;padding:18px 16px 18px;display:flex;flex-direction:column;animation:fadeup .3s}
 .sheet h3{font-size:31px;color:var(--deep);display:flex;align-items:center;gap:8px}
 .sheet h3 img{width:56px}
-.clearcart{margin-left:auto;margin-right:84px;font-size:16px;background:#ffe1e1}
+.clearcart{margin-left:auto;margin-right:84px;font-size:16px;background:#ffe1e1;white-space:nowrap}
 .sheet .x{position:absolute;right:14px;top:12px}
 .cart-list{list-style:none;overflow:auto;margin:10px 0;flex:1}
 .cart-list li{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:2px dashed #ead8cc}
