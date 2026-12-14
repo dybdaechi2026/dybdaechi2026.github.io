@@ -924,7 +924,8 @@ function onOpen() {
     .addItem('재고 다시 계산하기', '재고반영')
     .addItem('물품 구매 탭 서식 다시 정리하기', '물품구매시트')
     .addItem('★★ 이번 수정 한 번에 적용 (물품 구매 합치기·학생 명단·탭 순서)', '이번수정적용')
-    .addItem('🧹 마켓 초기화 (학생·주문·당첨·편지·댓글만 비우기)', '마켓초기화')
+    .addItem('💾 지금 백업하기', '자동백업')
+    .addItem('💾 자동 백업 켜기 (6시간마다)', '자동백업켜기')
     .addSeparator()
     .addItem('💰 포인트 조사 탭 만들기', '포인트조사탭만들기')
     .addItem('💰 포인트 조사: 학년·담임 순 정렬', '포인트정렬_학년반')
@@ -1688,6 +1689,12 @@ function 포인트정렬_낮은순() { 포인트정렬_('pt', true); }
  */
 function 마켓초기화() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  // 실제 운영 중 보호: 주문이나 당첨 기록이 하나라도 있으면 절대 지우지 않아요
+  var guard = [TAB_NAMES.orders, TAB_NAMES.wins].some(function(tn){
+    var sh = ss.getSheetByName(tn); if (!sh || sh.getLastRow() < 2) return false;
+    return sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues().some(function(r){ return r.some(function(v){ return v !== '' && v !== false; }); });
+  });
+  if (guard) { try { ss.toast('실제 주문·당첨 기록이 있어서 초기화하지 않았어요. (운영 중 보호)', '🛑 초기화 막힘', 10); } catch (x) {} return; }
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     // 1) 예전 백업 탭 삭제
@@ -2083,4 +2090,35 @@ function 샘플댓글넣기_() {
   });
   var tc = h.indexOf('시간') + 1; if (tc > 0) sh.getRange(2, tc, n, 1).setNumberFormat('@');
   sh.getRange(2, 1, n, h.length).setValues(rows);
+}
+
+/* ====================== 자동 백업 (6시간마다 시트 파일 통째로 복사) ======================
+ * 구글 드라이브 [DYB 마켓 자동백업] 폴더에 시트 사본을 만들어요. 최근 BK_KEEP개만 남기고 오래된 건 휴지통으로.
+ * 처음 한 번 [자동백업켜기] 를 실행하면 그 뒤로는 6시간마다 저절로 돌아가요. 시트 내용은 건드리지 않아요. */
+var BK_FOLDER = 'DYB 마켓 자동백업', BK_KEEP = 40, BK_HOURS = 6;
+
+function 자동백업() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var it = DriveApp.getFoldersByName(BK_FOLDER), folder = it.hasNext() ? it.next() : DriveApp.createFolder(BK_FOLDER);
+  var name = ss.getName() + '_백업_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd_HHmm');
+  DriveApp.getFileById(ss.getId()).makeCopy(name, folder);
+  // 오래된 백업 정리 (최근 BK_KEEP개만 남김)
+  var files = [], fi = folder.getFiles();
+  while (fi.hasNext()) { var f = fi.next(); if (f.getName().indexOf('_백업_') >= 0) files.push(f); }
+  files.sort(function(a, b){ return b.getDateCreated() - a.getDateCreated(); });
+  files.slice(BK_KEEP).forEach(function(f){ try { f.setTrashed(true); } catch (x) {} });
+  try { ss.toast('백업 완료: ' + name, '💾 백업', 6); } catch (x) {}
+}
+
+/** 6시간마다 자동 백업 켜기 (여러 번 눌러도 하나만 남아요) + 지금 한 번 백업 */
+function 자동백업켜기() {
+  ScriptApp.getProjectTriggers().forEach(function(t){ if (t.getHandlerFunction() === '자동백업') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('자동백업').timeBased().everyHours(BK_HOURS).create();
+  자동백업();
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('이제 ' + BK_HOURS + '시간마다 [' + BK_FOLDER + '] 폴더에 자동으로 백업해요.', '💾 자동 백업 켜짐', 10); } catch (x) {}
+}
+
+/** 자동 백업 끄기 */
+function 자동백업끄기() {
+  ScriptApp.getProjectTriggers().forEach(function(t){ if (t.getHandlerFunction() === '자동백업') ScriptApp.deleteTrigger(t); });
 }
