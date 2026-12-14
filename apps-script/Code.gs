@@ -2143,9 +2143,12 @@ function 담임칸추가() {
       var tc = h.indexOf('담임 선생님') + 1;
       sh.getRange(2, tc, Math.max(sh.getMaxRows() - 1, 1), 1).setHorizontalAlignment('center').setNumberFormat('@');
       if (k === 'orders') { var qc = h.indexOf('수량') + 1; if (qc) sh.getRange(2, qc, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('#,##0"개"'); }
-      // 필터(▼)가 새 칸까지 덮도록
-      var f = sh.getFilter();
-      if (!f || f.getRange().getLastColumn() < h.length) { if (f) f.remove(); sh.getRange(1, 1, sh.getMaxRows(), h.length).createFilter(); }
+      // 필터(▼)가 새 칸까지 덮도록 — 제목이 있는 칸까지만 (옆에 따로 적어 둔 메모·병합 칸은 건드리지 않음)
+      var hn = 0; while (hn < h.length && h[hn] !== '') hn++;
+      try {
+        var f = sh.getFilter();
+        if (!f || f.getRange().getLastColumn() < hn) { if (f) f.remove(); sh.getRange(1, 1, sh.getMaxRows(), hn).createFilter(); }
+      } catch (x) { try { ss.toast('필터(▼)는 직접 다시 켜 주세요: ' + TAB_NAMES[k] + ' 탭 A1 클릭 → 데이터 → 필터 만들기', '참고', 8); } catch (y) {} }
     });
     // 이미 있는 줄의 빈 담임 칸 채우기 (학생코드 → 이름 순서로 찾음, 다른 칸은 손대지 않음)
     var db = loadDB_(), byKey = {}, byName = {};
