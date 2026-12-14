@@ -794,7 +794,7 @@ footer{position:relative;z-index:2;margin-top:70px}
 
 <div id="loading"><div class="ld"><img src="img/xmas/chick.webp" alt=""><span id="ldTxt">산타가 확인 중...</span></div></div>
 
-<script src="shared.js?v=52"></script>
+<script src="shared.js?v=53"></script>
 <script>
 /* ===== 설정: 구글 Apps Script 웹 앱 주소를 넣으면 시트와 실시간 연결돼요 ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbw-Gk3JwXC0E9ldyiBrsvX7HsDqRmU7s8WCZiZnNBBBd-a_rMvbjDk_Ze3HpQ5E1y6b/exec';
@@ -911,7 +911,7 @@ const CATORDER=['참가권','쿠폰','간식','문구','굿즈','기타'];
 
 function applyState(st){
   S=st;
-  $('wName').textContent=`${st.user.name} 님`; $('wName').parentNode.classList.toggle('long',Array.from(st.user.name).length>4);   // 긴 이름은 글씨를 살짝 줄여 한 줄 유지
+  $('wName').textContent=st.user.view?'👀 학부모님 (관전)':`${st.user.name} 님`; $('wName').parentNode.classList.toggle('long',Array.from(st.user.name).length>4);   // 긴 이름은 글씨를 살짝 줄여 한 줄 유지
   $('wPts').textContent=won(st.user.points);
   $('wBox').textContent=st.user.tickets.box; $('wRoul').textContent=st.user.tickets.roul;
   $('tBox').textContent=st.user.tickets.box; $('tRoul').textContent=st.user.tickets.roul;
@@ -1028,6 +1028,7 @@ $('cartFab').onclick=()=>{renderCart();$('drawer').classList.add('on')};
 $('drawerX').onclick=$('drawerDim').onclick=()=>$('drawer').classList.remove('on');
 let lastOrd={key:'',rid:'',t:0};
 $('orderBtn').onclick=async()=>{
+  if(viewOnly()) return;
   const lines=Object.entries(cart).map(([id,qty])=>({id,qty}));
   const key=JSON.stringify(lines); if(lastOrd.key!==key||Date.now()-lastOrd.t>180000) lastOrd={key,rid:newRid(),t:Date.now()};
   loading(true,'주문을 넣고 있어요...');
@@ -1123,6 +1124,7 @@ function stockTag(p){
   else {c='s100';t='넉넉해요 😊'}
   return `<span class="stk ${c}">${t}</span>`;
 }
+function viewOnly(){ if(!(S&&S.user&&S.user.view)) return false; noticeModal('👀 관전 모드예요','학부모님 관전용 계정이라<br>구경만 할 수 있어요!'); return true; }
 function noticeModal(title,html,toShop){
   showModal(`<img class="peek" src="img/xmas/cat.webp" alt=""><div class="tada" style="font-size:30px">${title}</div>
     <p class="who" style="font-size:21px;margin-top:10px;line-height:1.45">${html}</p>
@@ -1132,6 +1134,7 @@ function noticeModal(title,html,toShop){
 const boxA=$('boxArea'); let opening=false;
 boxA.onclick=async()=>{
   if(opening) return;
+  if(viewOnly()) return;
   if(S.user.tickets.box<1){ $('boxMsg').innerHTML='랜덤박스 참가권이 없어요! <a href="#shop" style="color:var(--green)">마켓에서 참가권 사러 가기 →</a>'; noticeModal('🎟️ 참가권이 없어요!','랜덤박스 참가권을 마켓에서 먼저 사 주세요.<br>(1인 1장까지)',true); boxA.classList.add('shake'); setTimeout(()=>boxA.classList.remove('shake'),900); return; }
   opening=true; $('boxMsg').textContent=''; boxA.classList.add('shake');
   const snap=playSnap('box');
@@ -1205,6 +1208,7 @@ document.fonts&&document.fonts.load('41px Jua').then(()=>{ if(!spinning) drawWhe
 function setRot(){wc.style.transform=`rotate(${rot}deg)`}
 $('spinBtn').onclick=async function(){
   if(spinning) return;
+  if(viewOnly()) return;
   if(S.user.tickets.roul<1){ $('roulMsg').innerHTML='룰렛 참가권이 없어요! <a href="#shop" style="color:var(--green)">마켓에서 참가권 사러 가기 →</a>'; noticeModal('🎟️ 참가권이 없어요!','룰렛 참가권을 마켓에서 먼저 사 주세요.<br>(1인 1장까지)',true); return; }
   spinning=true; this.disabled=true; $('roulMsg').textContent='';
   let result=null, done=false; const snap=playSnap('roul');
@@ -1248,6 +1252,7 @@ function renderBonus(){
 $('lText').addEventListener('input',()=>{$('lLen').textContent=Array.from($('lText').value).length});
 $('letterForm').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(viewOnly()) return;
   const text=$('lText').value.trim(), writer=$('lWriter').value.trim()||S.user.name, teacher=$('lTeacher').value.trim();
   if(!teacher){$('lMsg').textContent='받는 선생님 이름을 써 줘! ✏️';$('lTeacher').classList.remove('need');void $('lTeacher').offsetWidth;$('lTeacher').classList.add('need');$('lTeacher').focus();return}
   if(Array.from(text).length<10){$('lMsg').textContent='편지를 조금만 더 길게 써 줄래? (10글자 이상) ✏️';return}
@@ -1268,6 +1273,7 @@ $('letterForm').addEventListener('submit',async e=>{
 let lastLet={key:'',rid:''};
 $('cForm').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(viewOnly()) return;
   const text=$('cText').value.trim(); if(!text) return;
   $('cMsg').textContent=''; $('cSend').disabled=true;
   if(E_bad(text)){ sweepBad(text); $('cSend').disabled=false; api('comment',{text}).then(r=>{ if(r.state) applyState(r.state); }); return; }
