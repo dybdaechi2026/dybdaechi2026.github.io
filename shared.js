@@ -2,10 +2,10 @@
 var HEADERS = {
   items:  ['ID','카테고리','이름','가격','초기재고','현재고','당일판매수량','당일재고','1인최대','이미지','판매','설명'],
   users:  ['이름','비밀번호','포인트','학년','담임'],
-  orders: ['지급완료','시간','주문번호','이름','상품ID','상품명','수량','단가','금액','주문후포인트','학생코드','요청ID'],
+  orders: ['지급완료','시간','주문번호','담임 선생님','이름','상품ID','상품명','수량','단가','금액','주문후포인트','학생코드','요청ID'],
   box:    ['등급','상품명','이미지','가중치','남은수량','처음수량'],
   roul:   ['칸','표시','상품명','이미지','확률','남은수량'],
-  wins:   ['지급완료','시간','이름','게임','등급','상품명','이미지','학생코드','요청ID'],
+  wins:   ['지급완료','시간','담임 선생님','이름','게임','등급','상품명','이미지','학생코드','요청ID'],
   letters:['선생님','학생 이름','내용','학년','시간','편지에 쓴 이름','명단 담임','지급포인트','학생코드','요청ID'],
   comments:['시간','학년','이름','내용','상태','지급포인트','학생코드','요청ID'],
   banned: ['금지어']
@@ -181,7 +181,7 @@ function E_order(db, req, now){
   var no = 'D' + String(Date.now()).slice(-6) + Math.floor(Math.random()*90+10);
   u['포인트'] = E_num(u['포인트']) - total; E_mark(u,'포인트');
   lines.forEach(function(l){
-    var o = {'시간':now,'주문번호':no,'이름':name,'상품ID':E_str(l.it['ID']),'상품명':E_str(l.it['이름']),'수량':l.q,'단가':E_num(l.it['가격']),'금액':E_num(l.it['가격'])*l.q,'주문후포인트':u['포인트'],'학생코드':E_key(u)};
+    var o = {'시간':now,'주문번호':no,'담임 선생님':E_str(u['담임']),'이름':name,'상품ID':E_str(l.it['ID']),'상품명':E_str(l.it['이름']),'수량':l.q,'단가':E_num(l.it['가격']),'금액':E_num(l.it['가격'])*l.q,'주문후포인트':u['포인트'],'학생코드':E_key(u)};
     db.orders.push(o); (db.newOrders = db.newOrders || []).push(o);
   });
   return { orderNo: no, total: total, lines: lines.map(function(l){ return {name:E_str(l.it['이름']), qty:l.q, img:E_str(l.it['이미지'])}; }) };
@@ -206,7 +206,7 @@ function E_play(db, req, now, rand){
   var pl = E_prizeLeft(db, row);
   if (E_isT(u)) return { index: idx, demo: true, prize: { grade: E_str(row['등급']), name: E_str(row['상품명']), img: E_str(row['이미지']) } };   // 시연용: 저장 안 함
   if (!pl.free && !pl.item) { row['남은수량'] = E_num(row['남은수량']) - 1; E_mark(row,'남은수량'); }   // 물품과 연결된 상품은 물품 재고에서 빠짐
-  var w = {'시간':now,'이름':name,'게임':game,'등급':E_str(row['등급']),'상품명':E_str(row['상품명']),'이미지':E_str(row['이미지']),'학생코드':E_key(u)};
+  var w = {'시간':now,'담임 선생님':E_str(u['담임']),'이름':name,'게임':game,'등급':E_str(row['등급']),'상품명':E_str(row['상품명']),'이미지':E_str(row['이미지']),'학생코드':E_key(u)};
   db.wins.push(w); (db.newWins = db.newWins || []).push(w);
   return { index: idx, prize: { grade: E_str(row['등급']), name: E_str(row['상품명']), img: E_str(row['이미지']) } };
 }

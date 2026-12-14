@@ -2,10 +2,10 @@
 var HEADERS = {
   items:  ['ID','카테고리','이름','가격','초기재고','현재고','당일판매수량','당일재고','1인최대','이미지','판매','설명'],
   users:  ['이름','비밀번호','포인트','학년','담임'],
-  orders: ['지급완료','시간','주문번호','이름','상품ID','상품명','수량','단가','금액','주문후포인트','학생코드','요청ID'],
+  orders: ['지급완료','시간','주문번호','담임 선생님','이름','상품ID','상품명','수량','단가','금액','주문후포인트','학생코드','요청ID'],
   box:    ['등급','상품명','이미지','가중치','남은수량','처음수량'],
   roul:   ['칸','표시','상품명','이미지','확률','남은수량'],
-  wins:   ['지급완료','시간','이름','게임','등급','상품명','이미지','학생코드','요청ID'],
+  wins:   ['지급완료','시간','담임 선생님','이름','게임','등급','상품명','이미지','학생코드','요청ID'],
   letters:['선생님','학생 이름','내용','학년','시간','편지에 쓴 이름','명단 담임','지급포인트','학생코드','요청ID'],
   comments:['시간','학년','이름','내용','상태','지급포인트','학생코드','요청ID'],
   banned: ['금지어']
@@ -181,7 +181,7 @@ function E_order(db, req, now){
   var no = 'D' + String(Date.now()).slice(-6) + Math.floor(Math.random()*90+10);
   u['포인트'] = E_num(u['포인트']) - total; E_mark(u,'포인트');
   lines.forEach(function(l){
-    var o = {'시간':now,'주문번호':no,'이름':name,'상품ID':E_str(l.it['ID']),'상품명':E_str(l.it['이름']),'수량':l.q,'단가':E_num(l.it['가격']),'금액':E_num(l.it['가격'])*l.q,'주문후포인트':u['포인트'],'학생코드':E_key(u)};
+    var o = {'시간':now,'주문번호':no,'담임 선생님':E_str(u['담임']),'이름':name,'상품ID':E_str(l.it['ID']),'상품명':E_str(l.it['이름']),'수량':l.q,'단가':E_num(l.it['가격']),'금액':E_num(l.it['가격'])*l.q,'주문후포인트':u['포인트'],'학생코드':E_key(u)};
     db.orders.push(o); (db.newOrders = db.newOrders || []).push(o);
   });
   return { orderNo: no, total: total, lines: lines.map(function(l){ return {name:E_str(l.it['이름']), qty:l.q, img:E_str(l.it['이미지'])}; }) };
@@ -206,7 +206,7 @@ function E_play(db, req, now, rand){
   var pl = E_prizeLeft(db, row);
   if (E_isT(u)) return { index: idx, demo: true, prize: { grade: E_str(row['등급']), name: E_str(row['상품명']), img: E_str(row['이미지']) } };   // 시연용: 저장 안 함
   if (!pl.free && !pl.item) { row['남은수량'] = E_num(row['남은수량']) - 1; E_mark(row,'남은수량'); }   // 물품과 연결된 상품은 물품 재고에서 빠짐
-  var w = {'시간':now,'이름':name,'게임':game,'등급':E_str(row['등급']),'상품명':E_str(row['상품명']),'이미지':E_str(row['이미지']),'학생코드':E_key(u)};
+  var w = {'시간':now,'담임 선생님':E_str(u['담임']),'이름':name,'게임':game,'등급':E_str(row['등급']),'상품명':E_str(row['상품명']),'이미지':E_str(row['이미지']),'학생코드':E_key(u)};
   db.wins.push(w); (db.newWins = db.newWins || []).push(w);
   return { index: idx, prize: { grade: E_str(row['등급']), name: E_str(row['상품명']), img: E_str(row['이미지']) } };
 }
@@ -923,7 +923,7 @@ function onOpen() {
     .addItem('학생 명단 반영하기 (비밀번호·남은 포인트 새로고침)', '학생명단반영')
     .addItem('재고 다시 계산하기', '재고반영')
     .addItem('물품 구매 탭 서식 다시 정리하기', '물품구매시트')
-    .addItem('★★ 이번 수정 한 번에 적용 (물품 구매 합치기·학생 명단·탭 순서)', '이번수정적용')
+    .addItem('👩‍🏫 주문·당첨기록에 담임 선생님 칸 넣기 (기록은 그대로)', '담임칸추가')
     .addItem('💾 지금 백업하기', '자동백업')
     .addItem('💾 자동 백업 켜기 (6시간마다)', '자동백업켜기')
     .addSeparator()
@@ -986,7 +986,7 @@ function 꾸미기() {
     letters:{head:'#ff8fab',band:'#fff0f4',tab:'#ff8fab'}, comments:{head:'#9575cd',band:'#f4f0fb',tab:'#9575cd'}, banned:{head:'#616161',band:'#f5f5f5',tab:'#616161'}
   };
   var WIDTH = {'ID':110,'카테고리':80,'이름':170,'가격':90,'초기재고':80,'현재고':80,'당일판매수량':100,'당일재고':80,'1인최대':70,'이미지':100,'판매':60,'비밀번호':90,'포인트':100,
-    '시간':120,'주문번호':100,'상품ID':100,'상품명':170,'수량':60,'단가':80,'금액':90,'주문후포인트':110,'등급':60,'가중치':70,'남은수량':80,'칸':50,'게임':80};
+    '시간':120,'주문번호':100,'상품ID':100,'상품명':170,'수량':60,'단가':80,'금액':90,'주문후포인트':110,'등급':60,'가중치':70,'남은수량':80,'칸':50,'게임':80,'담임 선생님':100};
   var money = '#,##0"원"', count = '#,##0"개"';
 
   Object.keys(TAB_NAMES).forEach(function(k){
@@ -1019,7 +1019,7 @@ function 꾸미기() {
 
     // number formats
     ['가격','포인트','단가','금액','주문후포인트'].forEach(function(nm){ var r = body(nm); if (r) r.setNumberFormat(money); });
-    ['초기재고','현재고','당일판매수량','당일재고','남은수량'].forEach(function(nm){ var r = body(nm); if (r) r.setNumberFormat(count); });
+    ['초기재고','현재고','당일판매수량','당일재고','남은수량','수량'].forEach(function(nm){ var r = body(nm); if (r) r.setNumberFormat(count); });
     if (k === 'items') ['현재고','당일재고'].forEach(function(nm){ var c = col(nm); if (c) { sh.getRange(1,c).setBackground('#9e9e9e'); sh.getRange(2,c,rows,1).setFontColor('#555555').setFontWeight('bold'); } });
     if (k === 'users') { var pw = body('비밀번호'); if (pw) pw.setNumberFormat('@'); }
 
@@ -2121,4 +2121,47 @@ function 자동백업켜기() {
 /** 자동 백업 끄기 */
 function 자동백업끄기() {
   ScriptApp.getProjectTriggers().forEach(function(t){ if (t.getHandlerFunction() === '자동백업') ScriptApp.deleteTrigger(t); });
+}
+
+/* ====================== 주문·당첨기록: 학생 이름 앞에 [담임 선생님] 칸 (기록은 하나도 안 지워요) ======================
+ * 칸만 끼워 넣고, 이미 있는 줄은 학생 명단에서 담임 이름을 찾아 빈칸만 채워요. 여러 번 눌러도 안전해요. */
+function 담임칸추가() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), lock = LockService.getScriptLock();
+  lock.waitLock(30000);   // 학생 주문·뽑기와 겹치지 않게 잠깐 기다렸다가 해요
+  try {
+    ['orders', 'wins'].forEach(function(k){
+      var sh = ss.getSheetByName(TAB_NAMES[k]); if (!sh || sh.getLastColumn() < 1) return;
+      var hd = function(){ return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function(x){ return String(x).trim(); }); };
+      var h = hd();
+      if (h.indexOf('담임 선생님') < 0) {
+        var nc = h.indexOf('이름') + 1; if (nc < 1) return;
+        sh.insertColumnBefore(nc);
+        sh.getRange(1, nc).setValue('담임 선생님');
+        sh.setColumnWidth(nc, 100);
+        h = hd();
+      }
+      var tc = h.indexOf('담임 선생님') + 1;
+      sh.getRange(2, tc, Math.max(sh.getMaxRows() - 1, 1), 1).setHorizontalAlignment('center').setNumberFormat('@');
+      if (k === 'orders') { var qc = h.indexOf('수량') + 1; if (qc) sh.getRange(2, qc, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('#,##0"개"'); }
+      // 필터(▼)가 새 칸까지 덮도록
+      var f = sh.getFilter();
+      if (!f || f.getRange().getLastColumn() < h.length) { if (f) f.remove(); sh.getRange(1, 1, sh.getMaxRows(), h.length).createFilter(); }
+    });
+    // 이미 있는 줄의 빈 담임 칸 채우기 (학생코드 → 이름 순서로 찾음, 다른 칸은 손대지 않음)
+    var db = loadDB_(), byKey = {}, byName = {};
+    db.users.forEach(function(u){ byKey[E_key(u)] = E_str(u['담임']); if (!(E_str(u['이름']) in byName)) byName[E_str(u['이름'])] = E_str(u['담임']); });
+    ['orders', 'wins'].forEach(function(k){
+      var sh = db._sh[k], h = db._hdr[k], tc = h.indexOf('담임 선생님') + 1, lr = sh.getLastRow();
+      if (tc < 1 || lr < 2) return;
+      var vals = sh.getRange(2, 1, lr - 1, h.length).getValues(), kc = h.indexOf('학생코드'), ncl = h.indexOf('이름'), changed = false;
+      var col = vals.map(function(r){
+        var cur = E_str(r[tc - 1]); if (cur) return [cur];
+        var t = (kc >= 0 && byKey[E_str(r[kc])]) || (ncl >= 0 && byName[E_str(r[ncl])]) || '';
+        if (t) changed = true; return [t];
+      });
+      if (changed) sh.getRange(2, tc, col.length, 1).setValues(col);
+    });
+    SpreadsheetApp.flush();
+    try { ss.toast('주문·당첨기록에 [담임 선생님] 칸을 넣었어요. 제목의 ▼ 를 눌러 선생님 이름으로 골라 보세요.', '👩‍🏫 완료', 10); } catch (x) {}
+  } finally { lock.releaseLock(); }
 }
