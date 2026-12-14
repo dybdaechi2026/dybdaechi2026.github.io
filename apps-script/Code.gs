@@ -252,11 +252,25 @@ function E_norm(t){
     .replace(/[@4]/g,'a').replace(/[$5]/g,'s').replace(/0/g,'o').replace(/[1!|]/g,'i').replace(/3/g,'e').replace(/7/g,'t')
     .replace(/[^a-z가-힣ㄱ-ㅎㅏ-ㅣ]/g,'');
 }
+// 띄어쓰기 단위로 나누되, 한 글자씩 띄워 쓴 건 다시 붙여요 ("씨 발" → "씨발", "5학년 아폴로"는 그대로 둘)
+function E_toks(raw){
+  var out = [], buf = '';
+  String(raw).split(/\s+/).forEach(function(t){ var x = E_norm(t); if (!x) return;
+    if (x.length === 1) { buf += x; return; }
+    if (buf) { out.push(buf); buf = ''; } out.push(x); });
+  if (buf) out.push(buf);
+  return out;
+}
 function E_bad(text, extra){
-  var raw = String(text || ''), n = E_norm(raw), rawLower = raw.toLowerCase(), ko = n.replace(/[a-z]/g,'');
+  // '학년·작년·2026년' 같은 말의 '년'은 욕으로 보지 않아요 (예: "5학년 아폴로" → '년아' 오탐 방지)
+  var raw = String(text || '').replace(/([0-9학작내소매일이삼사오육칠팔구십백천])년/g, '$1'),
+      n = E_norm(raw), rawLower = raw.toLowerCase(), ko = n.replace(/[a-z]/g,''), toks = E_toks(raw);
   var list = BAD_KO.concat(BAD_EN).concat(extra || []);
   for (var i = 0; i < list.length; i++){ var w = E_norm(list[i]); if (!w) continue;
-    if (n.indexOf(w) >= 0 || ko.indexOf(w) >= 0) return true; }
+    if (w.length >= 3) { if (n.indexOf(w) >= 0 || ko.indexOf(w) >= 0) return true; continue; }
+    // 두 글자 이하 금지어는 띄어쓰기를 넘어서 이어 붙여 찾지 않아요 ("한 개 같이" ≠ '개같')
+    for (var k = 0; k < toks.length; k++){ var t = toks[k]; if (t.indexOf(w) >= 0 || t.replace(/[a-z]/g,'').indexOf(w) >= 0) return true; }
+  }
   var words = rawLower.replace(/[@4]/g,'a').replace(/[$5]/g,'s').replace(/0/g,'o').replace(/[1!]/g,'i').replace(/3/g,'e').replace(/[^a-z\s]/g,' ');
   for (var j = 0; j < BAD_EN_WORD.length; j++){
     if (new RegExp('(^|\\s)' + BAD_EN_WORD[j] + '(\\s|$)').test(words)) return true;
