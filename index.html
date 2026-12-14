@@ -111,7 +111,11 @@ img{max-width:100%;display:block}
 @media (max-width:640px){
   .g2,.g5{display:none}.stage{top:max(500px,60vh)}.sign{top:172px}
   .t1,.t2{width:30vw;bottom:64px}.intro-logo{top:38px}
+  /* 폰: 캐릭터 4명을 겹치지 않게 한 줄로 */
+  .g1,.g3,.g4,.g6{width:17vw;bottom:14px}
+  .g1{left:3%}.g3{left:24%}.g6{right:24%}.g4{right:3%}
 }
+@media (max-width:640px) and (max-height:740px){ .guests{display:none} }   /* 화면이 짧으면 입장 카드에 가려지니 숨김 */
 
 /* ---------------- APP ---------------- */
 #app{position:relative;z-index:2;min-height:100vh;display:none}
