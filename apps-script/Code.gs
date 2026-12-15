@@ -875,9 +875,13 @@ function styleUserTab_(sh, T) {
 }
 
 /** 학생 명단 탭: 새 학생에게 비밀번호를 만들고, 초기 포인트가 바뀌면 남은 포인트에 반영해요. 명단을 고치면 자동으로 실행돼요. */
-function 학생명단반영() {
+function 학생명단반영(waitMs) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(5000)) return;   // 사이트 주문·게임이 기다리지 않게 짧게만 기다려요
+  if (!lock.tryLock(typeof waitMs === 'number' ? waitMs : 5000)) {   // 사이트 주문·게임이 기다리지 않게 짧게만 기다려요
+    명단재시도예약_();   // 바빠서 못 했으면 1분 뒤 저절로 다시 해요 (비밀번호가 안 생기는 일 방지)
+    try { SpreadsheetApp.getActiveSpreadsheet().toast('지금 주문이 몰려서 1분 뒤에 자동으로 반영할게요.', '⏳ 명단 반영 예약', 6); } catch (x) {}
+    return;
+  }
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     학생탭변경_();
@@ -916,6 +920,17 @@ function 학생명단반영() {
       }
     });
   } finally { lock.releaseLock(); }
+}
+/** 바쁠 때 건너뛴 명단 반영을 1분 뒤 다시 (예약은 하나만) */
+function 명단재시도예약_() {
+  try {
+    if (ScriptApp.getProjectTriggers().some(function(t){ return t.getHandlerFunction() === '명단재시도'; })) return;
+    ScriptApp.newTrigger('명단재시도').timeBased().after(60 * 1000).create();
+  } catch (x) {}
+}
+function 명단재시도() {
+  try { ScriptApp.getProjectTriggers().forEach(function(t){ if (t.getHandlerFunction() === '명단재시도') ScriptApp.deleteTrigger(t); }); } catch (x) {}
+  학생명단반영(30000);   // 뒤에서 도는 거라 조금 더 길게 기다려요 (그래도 못 하면 또 1분 뒤 예약)
 }
 // 예전 메뉴·트리거 이름 호환
 function 명단반영() { 학생명단반영(); }
