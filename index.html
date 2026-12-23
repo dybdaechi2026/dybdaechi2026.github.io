@@ -79,6 +79,9 @@ img{max-width:100%;display:block}
 .wreath::after{content:"";position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);width:30px;height:22px;background:var(--red);clip-path:polygon(0 0,50% 40%,100% 0,100% 100%,50% 60%,0 100%)}
 .stage.open .door.l{transform:rotateY(-108deg)}.stage.open .door.r{transform:rotateY(108deg)}
 .sign{position:absolute;top:278px;left:50%;transform:translateX(-50%);z-index:8;width:min(560px,92vw);text-align:center;transition:opacity .5s,transform .5s}
+.sign.closed h1,.sign.closed .say,.sign.closed .fields,.sign.closed .enter,.sign.closed .hint,.sign.closed .err{display:none}
+.closed-msg{display:none;font-size:clamp(17px,4.2vw,22px);line-height:1.6;margin:2px 0 4px;color:var(--deep)}.closed-msg .ct{font-size:clamp(26px,5.7vw,40px);line-height:1.2;margin-bottom:8px;color:var(--deep);font-weight:700}.closed-msg .ct em{font-style:normal;color:var(--green)}
+.sign.closed .closed-msg{display:block}
 .sign.open{opacity:0;transform:translate(-50%,-30px) scale(.9);pointer-events:none}
 .sign-board{background:var(--cream);border:3px solid var(--line);border-radius:30px;padding:16px 18px 18px;box-shadow:0 8px 0 var(--line);position:relative}
 .sign-board::before,.sign-board::after{content:"";position:absolute;top:-46px;width:7px;height:46px;background:#7a3b16;border:2px solid var(--line)}
@@ -577,9 +580,10 @@ footer{position:relative;z-index:2;margin-top:70px}
     <div class="door l"><div class="wreath"></div><div class="panel p1"></div><div class="panel p2"></div><div class="knob"></div></div>
     <div class="door r"><div class="wreath"></div><div class="panel p1"></div><div class="panel p2"></div><div class="knob"></div></div>
   </div>
-  <form class="sign" id="sign" autocomplete="off">
+  <form class="sign closed" id="sign" autocomplete="off">
     <div class="sign-board" id="signBoard">
       <h1>DYB <em>크리스마스 마켓</em>에<br>온 것을 환영해! 🎄</h1>
+      <div class="closed-msg"><div class="ct">DYB <em>크리스마스 마켓</em>이<br>끝났어요! 🎁</div>함께해 줘서 정말 고마워요.<br>내년에 더 즐거운 마켓으로 다시 만나요! 🎅</div>
       <p class="say hand">초대장 번호를 넣고 들어와 줘!</p>
       <div class="fields">
         <label>이름<input id="inName" maxlength="12" placeholder="예) 김민준"></label>
@@ -1311,8 +1315,10 @@ function sweepBad(text){
 function warmUp(){ if(PREVIEW||!API_URL) return; try{ fetch(API_URL,{method:'GET',mode:'no-cors',cache:'no-store'}).catch(()=>{}); }catch(e){} }
 warmUp(); const warmT=setInterval(()=>{ if($('intro').style.display!=='none') warmUp(); else clearInterval(warmT); }, 240000);
 $('inName').addEventListener('focus',warmUp,{once:true});
+const MARKET_CLOSED=true;   // 마켓 종료: 입장 막음 (다시 열려면 false + sign의 closed 클래스 제거)
 $('sign').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(MARKET_CLOSED) return;
   if(musicPref()!=='off'){ Carol.start(); } paintMusic();
   me={name:$('inName').value.trim(),pw:$('inPw').value.trim()};
   if(!me.name||!me.pw){$('loginErr').textContent='이름과 초대장 번호를 모두 넣어 줘!';$('signBoard').classList.remove('shake');void $('signBoard').offsetWidth;$('signBoard').classList.add('shake');return}
